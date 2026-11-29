@@ -131,26 +131,66 @@ html[data-tema="claro"] .bt-tema{color:#b3001a;background:rgba(255,255,255,.75);
 @media(prefers-reduced-motion:reduce){.sd-dial-op,.sd-dial.abre .sd-dial-op,.sd-dial-velo{transition:none}}
 
 /* ---------- Horario completo del grupo (tabla como la hoja impresa) ---------- */
-.hg{display:grid;gap:12px}
-.hg-grupo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.hg-grupo label{display:block;margin-bottom:3px}
+.hg{display:grid;gap:14px}
+.hg-grupo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hg-grupo label{display:block;margin-bottom:4px}
 .hg-ayuda{margin:0}
-.hg-tabla{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--linea);border-radius:12px}
-.hg-t{width:100%;min-width:720px;border-collapse:collapse;font-size:.8rem}
-.hg-t th{padding:8px 6px;font-size:.7rem;letter-spacing:.04em;white-space:nowrap;text-align:center;border:1px solid var(--linea);background:rgba(127,127,127,.12)}
-.hg-t td{padding:6px;text-align:center;vertical-align:middle;border:1px solid var(--linea);white-space:pre-line}
+.hg-tabla{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--linea);border-radius:14px}
+.hg-t{width:100%;min-width:760px;border-collapse:collapse;font-size:.82rem}
+.hg-t th{padding:10px 8px;font-size:.7rem;letter-spacing:.06em;white-space:nowrap;text-align:center;border:1px solid var(--linea);background:rgba(127,127,127,.14)}
+.hg-t td{padding:7px;text-align:center;vertical-align:middle;border:1px solid var(--linea);white-space:pre-line}
 .hg-t td.izq{text-align:left}
-.hg-ed td{padding:3px}
-.hg-ed input,.hg-ed select{width:100%;min-width:0;margin:0;padding:7px 6px;font-size:.8rem;border-radius:8px}
-.hg-ed td:nth-child(1){width:92px}.hg-ed td:nth-child(2){min-width:150px}.hg-ed td:nth-child(4){min-width:150px}
-.hg-ed .hg-celda{text-align:center;width:72px}
-.hg-h{width:34px;font-weight:700}
-.hg-x{width:30px;height:30px;padding:0;border-radius:8px;border:1px solid var(--linea);background:transparent;color:inherit;cursor:pointer}
+.hg-ed td{padding:4px}
+.hg-ed input,.hg-ed select{width:100%;min-width:0;margin:0;padding:9px 8px;font-size:.84rem;border-radius:10px}
+.hg-ed td:nth-child(1){min-width:190px}.hg-ed td:nth-child(3){min-width:190px}
+.hg-h{width:38px;font-weight:700}
+.hg-celda{display:grid;place-items:center;width:100%;min-width:92px;min-height:44px;padding:5px 6px;border-radius:10px;cursor:pointer;font:inherit;font-size:.74rem;line-height:1.25;white-space:pre-line;color:inherit;border:1px dashed var(--linea);background:transparent;transition:background .2s,border-color .2s}
+.hg-celda:hover,.hg-celda:focus-visible{border-color:#ff4a5c;background:rgba(255,74,92,.1)}
+.hg-celda.con{border-style:solid;border-color:rgba(255,74,92,.65);background:rgba(238,29,48,.16);font-weight:600}
+.hg-x{width:32px;height:32px;padding:0;border-radius:9px;border:1px solid var(--linea);background:transparent;color:inherit;cursor:pointer}
 .hg-x:hover{border-color:#ff4a5c;color:#ff4a5c}
-.hg-mal{border-color:#ff4a5c!important;box-shadow:0 0 0 3px rgba(255,74,92,.25)}
 .solo-lector{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.panel-emergente:has(.hg-ed){width:min(100%,980px)}
-.panel-emergente:has(.hg-ed) .panel-emergente-cuerpo{overflow-y:auto}
+/* selector de horas */
+.hg-velo{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.25)}
+.hg-horas{position:fixed;z-index:901;display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:18px;overflow:hidden;text-align:left;white-space:normal;
+  background:#17090e;color:#f7f5f5;border:1px solid rgba(255,255,255,.22);border-top:3px solid #ee1d30;box-shadow:0 24px 60px rgba(0,0,0,.65),0 0 0 1px rgba(0,0,0,.4)}
+html[data-tema="claro"] .hg-horas{background:#fff;color:#1d2028;border-color:#d4d8e2;border-top-color:#d6000f;box-shadow:0 24px 50px rgba(60,40,50,.3)}
+.hg-horas-t{font-size:.86rem}
+.hg-horas-l{overflow-y:auto;display:grid;gap:4px;padding-right:2px}
+.hg-horas label{display:flex;align-items:center;gap:10px;margin:0;padding:8px 10px;border-radius:10px;cursor:pointer;font-size:.88rem;border:1px solid transparent}
+.hg-horas label:hover{background:rgba(255,74,92,.14)}
+.hg-horas label.ocupada{opacity:.5;cursor:not-allowed}
+.hg-horas label small{margin-left:auto;font-size:.68rem;opacity:.85;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hg-horas input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#ee1d30;flex:none}
+.hg-descanso{margin:6px 0 4px;padding:5px 8px;border-radius:8px;text-align:center;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;background:rgba(127,127,127,.18);opacity:.9}
+.hg-horas-p{display:flex;gap:8px;justify-content:space-between;align-items:center}
+.hg-horas-p .btn{min-height:40px;padding:0 22px}
+/* panel a pantalla completa, sólido y con fondo */
+.panel-emergente-fondo:has(.hg-ed){padding:0;background:#07040a;-webkit-backdrop-filter:none;backdrop-filter:none}
+.panel-emergente:has(.hg-ed){width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;border-radius:0;border:0;
+  background:radial-gradient(90% 40% at 50% 0,rgba(214,0,15,.28),transparent 70%),linear-gradient(180deg,#160a0f 0,#0d0709 100%);color:#f7f5f5}
+html[data-tema="claro"] .panel-emergente:has(.hg-ed){background:radial-gradient(90% 40% at 50% 0,rgba(214,0,15,.12),transparent 70%),linear-gradient(180deg,#fff 0,#f1f3f8 100%);color:#1d2028}
+.panel-emergente:has(.hg-ed) .panel-emergente-encabezado{border-bottom:1px solid rgba(255,255,255,.14);background:linear-gradient(90deg,rgba(10,4,7,.92),rgba(10,4,7,.55)),url('/img/acceso/panel-oscuro.webp') center/cover}
+html[data-tema="claro"] .panel-emergente:has(.hg-ed) .panel-emergente-encabezado{border-bottom-color:#d9dde7;background:linear-gradient(90deg,rgba(255,255,255,.94),rgba(255,255,255,.6)),url('/img/acceso/panel-claro.webp') center/cover}
+.panel-emergente:has(.hg-ed) .panel-emergente-contenido{padding:18px clamp(14px,3vw,32px) 28px}
+.panel-emergente:has(.hg-ed) .hg{max-width:1200px;margin-inline:auto;width:100%}
+/* campos sólidos y legibles */
+.panel-emergente:has(.hg-ed) input:not([type=checkbox]),.panel-emergente:has(.hg-ed) select{background:#1d1015;color:#f7f5f5;border:1px solid rgba(255,255,255,.32);opacity:1}
+.panel-emergente:has(.hg-ed) input::placeholder{color:rgba(255,255,255,.5)}
+.panel-emergente:has(.hg-ed) .hg-t{background:rgba(10,5,8,.55)}
+.panel-emergente:has(.hg-ed) .hg-t th{background:#2a141b;color:#f6d9a8}
+html[data-tema="claro"] .panel-emergente:has(.hg-ed) input:not([type=checkbox]),html[data-tema="claro"] .panel-emergente:has(.hg-ed) select{background:#fff;color:#1d2028;border-color:#b9bfce}
+html[data-tema="claro"] .panel-emergente:has(.hg-ed) input::placeholder{color:rgba(29,32,40,.5)}
+html[data-tema="claro"] .panel-emergente:has(.hg-ed) .hg-t{background:#fff}
+html[data-tema="claro"] .panel-emergente:has(.hg-ed) .hg-t th{background:#eceff6;color:#7a1220}
+.panel-emergente:has(.hg-ed) label,.panel-emergente:has(.hg-ed) .sub{color:inherit}
+.panel-emergente:has(.hg-ed) .sub{opacity:.85}
+.panel-emergente:has(.hg-ed) .hg-celda{background:rgba(255,255,255,.04)}
+html[data-tema="claro"] .panel-emergente:has(.hg-ed) .hg-celda{background:#fff}
+.panel-emergente:has(.hg-ed) .hg-celda.con{background:rgba(238,29,48,.2)}
+html[data-tema="claro"] .panel-emergente:has(.hg-ed) .hg-celda.con{background:rgba(214,0,15,.1)}
+.panel-emergente:has(.hg-ed) .btn:not(.sec){width:min(100%,420px);margin-inline:auto}
+@media(max-width:560px){.hg-grupo{grid-template-columns:1fr}}
 
 /* ---------- Rendimiento: modo ligero (equipos modestos, ahorro de datos o "reducir movimiento") ---------- */
 html[data-ligero] *,html[data-ligero] *::before,html[data-ligero] *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
@@ -179,3 +219,4 @@ html[data-tema="claro"] .intro-t-sub{color:rgba(29,32,40,.75)}
 @keyframes intro-sub{to{opacity:1}}
 @keyframes intro-sale{to{opacity:0;visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.intro-t,.intro-t *{animation-duration:.01s!important;animation-delay:0s!important}}
+.panel-emergente:has(.hg-ed) .hg-horas .btn{width:auto;margin:0}

@@ -1,7 +1,6 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import SD from './sd.js';
 import * as XL from './excel.js';
-import { descargarPlantillaCuentas, leerCuentasExcel } from './importar-cuentas.js';
 import { Card, Hero, Banner, useBanner, QR, DIAS, SEMESTRES, SEMESTRES_IMPARES, SEMESTRES_PARES, AREAS, hh, hoyISO, post, msgErr, nombreGrupo, etiquetaSemestre, conDescanso, descargar, PanelEmergente } from './ui.jsx';
 import { Camara } from './docente.jsx';
 import InicioRol from './Inicio.jsx';
@@ -68,6 +67,7 @@ export function Cuentas() {
     setLeyendoExcel(true); setImportadas([]); setErrorImportacion('');
     try {
       const existentes = new Set(u.map(x => `${x.rol}:${x.id || x.curp}`));
+      const { leerCuentasExcel } = await import('./importar-cuentas.js');   // se carga solo ahora (es pesado)
       const filas = await leerCuentasExcel(file, semConfig.activos);
       setImportadas(filas.map(c => existentes.has(`${c.rol}:${c.id}`) ? { ...c, errores: [...c.errores, 'Ya existe una cuenta con esta CURP'] } : c));
       ban('ok', 'Excel leído', `Se encontraron ${filas.length} cuentas para revisar.`);
@@ -117,7 +117,7 @@ export function Cuentas() {
     <PanelEmergente abierto={mantenimientoAbierto && mantenimientoVista === 'importar'} titulo="Importar cuentas" onCerrar={() => setMantenimientoVista('')}>
       <button className="mini" type="button" onClick={() => setMantenimientoVista('')}>← Volver a Mantenimiento de cuentas</button>
       <p className="sub">Incluye la columna CURP alumno para las cuentas de tutor; si el alumno aún no existe, el vínculo se completará al crear su cuenta.</p>
-      <button className="mini" type="button" onClick={descargarPlantillaCuentas}>Descargar plantilla Excel</button>
+      <button className="mini" type="button" onClick={async () => { try { (await import('./importar-cuentas.js')).descargarPlantillaCuentas(); } catch { setErrorImportacion('No se pudo preparar la plantilla. Revisa tu conexión e inténtalo otra vez.'); } }}>Descargar plantilla Excel</button>
       <input id="cuentas-excel" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" onChange={leerExcel} disabled={leyendoExcel || creandoImportadas} /><label className="cuentas-archivo" htmlFor="cuentas-excel">Seleccionar archivo XLSX o XLS</label>
       {errorImportacion && <p className="msg" role="alert">{errorImportacion}</p>}
       {leyendoExcel && <p className="sub" role="status">Leyendo el archivo…</p>}
@@ -259,8 +259,9 @@ export function Clases() {
 }
 
 const DIAS_COL = [[1, 'LUNES'], [2, 'MARTES'], [3, 'MIÉRCOLES'], [4, 'JUEVES'], [5, 'VIERNES']];
-const filaVacia = () => ({ k: Math.random().toString(36).slice(2), codigo: '', materia: '', docente: '', celdas: {} });
-const vacia = f => !f.materia.trim() && !f.docente && !f.codigo.trim() && !DIAS_COL.some(([d]) => (f.celdas[d] || '').trim());
+const filaVacia = () => ({ k: Math.random().toString(36).slice(2), materia: '', docente: '', celdas: {} });
+const vacia = f => !f.materia.trim() && !f.docente && !DIAS_COL.some(([d]) => (f.celdas[d] || []).length);
+const horasDe = f => DIAS_COL.reduce((n, [d]) => n + (f.celdas[d] || []).length, 0);
 
 /* Filas de la tabla (una por materia) a partir de los bloques ya guardados del grupo */
 function filasDelGrupo(h, c, g) {
@@ -269,11 +270,10 @@ function filasDelGrupo(h, c, g) {
   for (const x of bloques) { if (!porClase.has(x.claseId)) porClase.set(x.claseId, []); porClase.get(x.claseId).push(x); }
   return [...porClase.entries()].map(([id, bl]) => {
     const cl = c.find(k => k.id === id) || {}, celdas = {};
-    for (const [d] of DIAS_COL) celdas[d] = reglasHorario.celdaDeBloques(bl.filter(x => x.dia === d));
-    return { k: id, codigo: cl.codigo || '', materia: cl.materia || bl[0].materia, docente: cl.docente || bl[0].docente || '', docenteNombre: bl[0].docenteNombre || '', celdas };
+    for (const [d] of DIAS_COL) celdas[d] = reglasHorario.indicesDeBloques(bl.filter(x => x.dia === d));
+    return { k: id, materia: cl.materia || bl[0].materia, docente: cl.docente || bl[0].docente || '', docenteNombre: bl[0].docenteNombre || '', celdas };
   }).sort((x, y) => x.materia.localeCompare(y.materia));
 }
-const horasDe = f => DIAS_COL.reduce((n, [d]) => { const r = reglasHorario.leerCelda(f.celdas[d]); return n + (r.ok ? r.horas.length : 0); }, 0);
 
 /* Selector de grupo reutilizable */
 function SelectorGrupo({ valor, onCambio, idBase }) {
@@ -288,12 +288,49 @@ function SelectorGrupo({ valor, onCambio, idBase }) {
 function TablaHorario({ filas, docs }) {
   const nombre = f => f.docenteNombre || (docs.find(x => x.id === f.docente) || {}).nombre || '';
   return (<div className="hg-tabla"><table className="hg-t">
-    <thead><tr><th>CÓDIGO</th><th>ASIGNATURA</th><th>H</th><th>CATEDRÁTICO</th>{DIAS_COL.map(([d, n]) => <th key={d}>{n}</th>)}</tr></thead>
-    <tbody>{filas.map(f => <tr key={f.k}><td>{f.codigo}</td><td className="izq">{f.materia}</td><td>{horasDe(f)}</td><td className="izq">{nombre(f)}</td>{DIAS_COL.map(([d]) => <td key={d}>{(f.celdas[d] || '').replace(/, /g, '\n')}</td>)}</tr>)}</tbody>
+    <thead><tr><th>ASIGNATURA</th><th>H</th><th>DOCENTE</th>{DIAS_COL.map(([d, n]) => <th key={d}>{n}</th>)}</tr></thead>
+    <tbody>{filas.map(f => <tr key={f.k}><td className="izq">{f.materia}</td><td>{horasDe(f)}</td><td className="izq">{nombre(f)}</td>{DIAS_COL.map(([d]) => <td key={d}>{reglasHorario.resumenIndices(f.celdas[d] || []).replace(/, /g, '\n')}</td>)}</tr>)}</tbody>
   </table></div>);
 }
 
-/* Editor: tabla editable del horario completo del grupo (dentro del panel desplegable) */
+/* Celda de un día: al tocarla se eligen las horas fijas de la escuela (50 min cada una, con el descanso aparte) */
+function CeldaHoras({ valor, onCambio, ocupadas, etiqueta }) {
+  const [pos, setPos] = useState(null), boton = useRef(null);
+  const abrir = () => {
+    const r = boton.current.getBoundingClientRect(), ancho = 250, alto = Math.min(440, innerHeight - 16);
+    const izq = Math.min(Math.max(8, r.left + r.width / 2 - ancho / 2), innerWidth - ancho - 8);
+    let arriba = r.bottom + 6; if (arriba + alto > innerHeight - 8) arriba = Math.max(8, innerHeight - alto - 8);
+    setPos({ izq, arriba, alto, ancho });
+  };
+  useEffect(() => {
+    if (!pos) return;
+    const tecla = e => { if (e.key === 'Escape') { e.stopPropagation(); setPos(null); boton.current?.focus(); } };
+    document.addEventListener('keydown', tecla, true); return () => document.removeEventListener('keydown', tecla, true);
+  }, [pos]);
+  const alternar = k => onCambio(valor.includes(k) ? valor.filter(x => x !== k) : [...valor, k].sort((a, b) => a - b));
+  const resumen = reglasHorario.resumenIndices(valor);
+  return (<>
+    <button type="button" ref={boton} className={'hg-celda' + (valor.length ? ' con' : '')} aria-label={`${etiqueta}: ${resumen || 'sin clase'}. Elegir horas`} aria-haspopup="dialog" onClick={abrir}>
+      {valor.length ? resumen.replace(/, /g, '\n') : '＋'}
+    </button>
+    {pos && (<>
+      <div className="hg-velo" onClick={() => setPos(null)} />
+      <div className="hg-horas" role="dialog" aria-label={`Horas: ${etiqueta}`} style={{ left: pos.izq, top: pos.arriba, width: pos.ancho, maxHeight: pos.alto }}>
+        <b className="hg-horas-t">{etiqueta}</b>
+        <div className="hg-horas-l">
+          {reglasHorario.PERIODOS.map((_, k) => (<div key={k} className="hg-hora-fila">
+            {k === 3 && <div className="hg-descanso">Descanso · 9:30–10:00</div>}
+            <label className={ocupadas[k] ? 'ocupada' : ''}><input type="checkbox" checked={valor.includes(k)} disabled={!!ocupadas[k] && !valor.includes(k)} onChange={() => alternar(k)} />
+              <span>{reglasHorario.etiquetaPeriodo(k)}</span>{ocupadas[k] && !valor.includes(k) && <small>{ocupadas[k]}</small>}</label>
+          </div>))}
+        </div>
+        <div className="hg-horas-p"><button type="button" className="mini" onClick={() => onCambio([])}>Limpiar</button><button type="button" className="btn" onClick={() => { setPos(null); boton.current?.focus(); }}>Listo</button></div>
+      </div>
+    </>)}
+  </>);
+}
+
+/* Editor: tabla editable del horario completo del grupo (panel a pantalla completa) */
 function EditorHorario({ inicial, c, h, docs, onGuardado }) {
   const [g, setG] = useState(inicial), [filas, setFilas] = useState([]), [msg, setMsg] = useState(''), [guardando, setGuardando] = useState(false);
   const completo = Boolean(g.semestre && g.area && g.grupo);
@@ -307,6 +344,8 @@ function EditorHorario({ inicial, c, h, docs, onGuardado }) {
   const cambiarCelda = (k, d, valor) => setFilas(l => l.map(f => f.k === k ? { ...f, celdas: { ...f.celdas, [d]: valor } } : f));
   const llenas = filas.filter(f => !vacia(f));
   const revision = completo ? reglasHorario.prepararFilas(llenas) : { ok: false, error: 'Elige semestre, área y grupo.' };
+  // horas que ya usa otra materia ese mismo día (no se pueden repetir en el grupo)
+  const ocupadasDe = (k, d) => { const o = {}; for (const f of filas) if (f.k !== k) for (const i of f.celdas[d] || []) o[i] = f.materia || 'Otra materia'; return o; };
   const guardar = async () => {
     setMsg('');
     if (!revision.ok) return setMsg(revision.error);
@@ -319,16 +358,15 @@ function EditorHorario({ inicial, c, h, docs, onGuardado }) {
   return (<div className="hg">
     <SelectorGrupo valor={g} onCambio={setG} idBase="hor-ed" />
     {!completo ? <p className="vacio">Elige semestre, área y grupo para ver o capturar su horario.</p> : (<>
-      <p className="sub hg-ayuda">Escribe las horas de cada día como en la hoja: <b>7-8</b>, <b>12-15</b> o <b>7-8, 11-12</b> (de 7 a 15). Deja vacío el día sin clase. Se guarda todo junto.</p>
+      <p className="sub hg-ayuda">Toca un día para elegir las horas (cada una dura 50 minutos; el descanso de 9:30 a 10:00 ya está fijo). Se guarda todo junto.</p>
       <div className="hg-tabla"><table className="hg-t hg-ed">
-        <thead><tr><th>CÓDIGO</th><th>ASIGNATURA</th><th>H</th><th>CATEDRÁTICO</th>{DIAS_COL.map(([d, n]) => <th key={d}>{n}</th>)}<th><span className="solo-lector">Quitar</span></th></tr></thead>
+        <thead><tr><th>ASIGNATURA</th><th>H</th><th>DOCENTE</th>{DIAS_COL.map(([d, n]) => <th key={d}>{n}</th>)}<th><span className="solo-lector">Quitar</span></th></tr></thead>
         <tbody>{filas.map((f, i) => (
           <tr key={f.k}>
-            <td><input value={f.codigo} maxLength="30" aria-label={`Código de la materia ${i + 1}`} onChange={e => cambiar(f.k, 'codigo', e.target.value)} /></td>
             <td><input value={f.materia} maxLength="60" aria-label={`Asignatura ${i + 1}`} onChange={e => cambiar(f.k, 'materia', e.target.value)} placeholder="Asignatura" /></td>
             <td className="hg-h">{horasDe(f)}</td>
-            <td><select value={f.docente} aria-label={`Catedrático de la materia ${i + 1}`} onChange={e => cambiar(f.k, 'docente', e.target.value)}><option value="">Elige</option>{docs.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></td>
-            {DIAS_COL.map(([d, n]) => { const r = reglasHorario.leerCelda(f.celdas[d]); return <td key={d}><input className={'hg-celda' + (r.ok ? '' : ' hg-mal')} value={f.celdas[d] || ''} aria-label={`${f.materia || 'Materia ' + (i + 1)}, ${n.toLowerCase()}`} aria-invalid={!r.ok} onChange={e => cambiarCelda(f.k, d, e.target.value)} /></td>; })}
+            <td><select value={f.docente} aria-label={`Docente de la materia ${i + 1}`} onChange={e => cambiar(f.k, 'docente', e.target.value)}><option value="">Elige</option>{docs.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></td>
+            {DIAS_COL.map(([d, n]) => <td key={d}><CeldaHoras valor={f.celdas[d] || []} onCambio={v => cambiarCelda(f.k, d, v)} ocupadas={ocupadasDe(f.k, d)} etiqueta={`${f.materia || 'Materia ' + (i + 1)} · ${n.charAt(0) + n.slice(1).toLowerCase()}`} /></td>)}
             <td><button type="button" className="hg-x" aria-label={`Quitar la materia ${i + 1}`} onClick={() => setFilas(l => l.filter(x => x.k !== f.k))}>✕</button></td>
           </tr>))}</tbody>
       </table></div>

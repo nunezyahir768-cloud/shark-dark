@@ -37,7 +37,7 @@ const EXPLICACIONES = {
   cuentas: 'Administra las cuentas de Alumnos, Tutores y Docentes. Busca por nombre o CURP y, en alumnos, filtra por área, semestre y grupo. Desde cada cuenta puedes editarla o vincular un tutor.',
   grupos: 'Consulta los grupos y los alumnos de cada uno. Desde aquí puedes administrar las cuentas del grupo; borrar cuentas de alumnos no borra el grupo.',
   clases: 'Crea las materias y asígnalas a su grupo y docente. Revisa bien área, semestre y grupo para que aparezcan en el horario correcto.',
-  horarios: 'Elige el grupo y abre la tabla de horario para capturar o editar todo en una sola pantalla: una fila por materia y las horas de lunes a viernes. Avisa si hay materias o docentes que se encimen.',
+  horarios: 'Elige el grupo y abre la tabla de horario para capturarlo completo: una fila por materia con su docente y, en cada día, las horas que se imparte. Avisa si hay materias o docentes que se encimen.',
   periodos: 'Configura las fechas del ciclo escolar y de los parciales. Cada parcial se habilita cuando termina el anterior.',
   historial: 'Consulta los cambios administrativos recientes, quién los hizo y cuándo. Puedes buscar por acción o nombre.',
   escaner: 'Activa la cámara y muestra el código QR de cada alumno. Cada lectura válida registra la entrada o la salida automáticamente.'

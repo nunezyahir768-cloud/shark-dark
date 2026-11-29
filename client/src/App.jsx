@@ -1,7 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import { transicionTema, transicionPagina } from './efectos.js';
-import { Particulas } from './Acceso.jsx';
 import { BotonTema } from './Estilos.jsx';
 import Intro from './Intro.jsx';
 import SD from './sd.js';
@@ -171,7 +170,7 @@ function Shell({ ses, estilo }) {
   return (
     <AlumnoCtx.Provider value={alumno}>
       <TutorCtx.Provider value={{ vinc, activo: alumno ? alumno.curp : '', setActivo: elegir }}>
-        {estilo === 'holo' && !document.documentElement.dataset.ligero && <Particulas />}
+        
         <div className={'app con-barra' + (tutorial ? ' tutorial-activo' : '')}>
           <aside className={'side' + (abre ? ' abre' : '')}>
             <div className="marca"><Logo darkIcon alt="TIBURONES CBTIS 170" /><span>TIBURONES<small>CBTIS 170</small></span></div>

@@ -81,7 +81,7 @@ export function iniciarEfectos() {
     const x = e.clientX - r.left, y = e.clientY - r.top;
     t.style.setProperty('--mx', x + 'px'); t.style.setProperty('--my', y + 'px');
     t.classList.add('sd-viva');
-    if (inclinable(t) && r.width < 760) {
+    if (false && inclinable(t) && r.width < 760) {   // inclinación desactivada: repinta la tarjeta en cada movimiento
       t.style.setProperty('--ry', (((x / r.width) - .5) * 5).toFixed(2) + 'deg');
       t.style.setProperty('--rx', (((y / r.height) - .5) * -5).toFixed(2) + 'deg');
     }
@@ -90,7 +90,7 @@ export function iniciarEfectos() {
 
   addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
-    if (sinMovimiento() || !puntero()) return;
+    if (sinMovimiento() || !puntero() || document.documentElement.dataset.ligero) return;
     ultimo = e;
     if (!cuadro) cuadro = requestAnimationFrame(mover);
   }, { passive: true });

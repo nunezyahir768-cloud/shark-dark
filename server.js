@@ -1436,7 +1436,7 @@ app.post('/api/admin/horarios/grupo', auth, adminDe('gabriela', 'control'), h(as
     if (!prep.ok) return bad(res, prep.error);
     const docentes = new Map();
     for (const f of prep.filas) {
-        if (!docentes.has(f.docente)) { const dc = await usuarios.findOne({ _id: 'docente:' + f.docente }); if (!dc) return bad(res, `No encontré al catedrático de ${f.materia}.`, 404); docentes.set(f.docente, dc); }
+        if (!docentes.has(f.docente)) { const dc = await usuarios.findOne({ _id: 'docente:' + f.docente }); if (!dc) return bad(res, `No encontré al docente de ${f.materia}.`, 404); docentes.set(f.docente, dc); }
     }
     const existentes = await horarios.find({ area, semestre, grupo, tipo: 'clase' }).toArray();
     const idsViejos = new Set(existentes.map(x => x._id));
@@ -1451,10 +1451,9 @@ app.post('/api/admin/horarios/grupo', auth, adminDe('gabriela', 'control'), h(as
         let cl = await clases.findOne({ area, semestre, grupo, docente: f.docente, materia: { $regex: `^${f.materia.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } });
         if (!cl) {
             cl = { _id: crypto.randomBytes(4).toString('hex').toUpperCase(), materia: f.materia, area, semestre, grupo, docente: f.docente, docenteNombre: docentes.get(f.docente).nombre, horaInicio: '', horaFin: '' };
-            if (f.codigo) cl.codigo = f.codigo;
             await clases.insertOne(cl);
             await registrarCambio(req, 'Materia creada', `${f.materia} · ${semestre} ${area} ${grupo} · ${cl.docenteNombre}`);
-        } else if ((cl.codigo || '') !== f.codigo) await clases.updateOne({ _id: cl._id }, { $set: { codigo: f.codigo } });
+        } else if (f.codigo && (cl.codigo || '') !== f.codigo) await clases.updateOne({ _id: cl._id }, { $set: { codigo: f.codigo } });
         claseDe.set(f, cl);
     }
     const nuevos = [];

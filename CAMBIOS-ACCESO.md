@@ -45,3 +45,9 @@ Restaura `Login.jsx`, `Logo.jsx` y `main.jsx` desde git (`git checkout -- client
 - Tutorial: textos nuevos más claros y sin el paso "Cómo usar este tutorial".
 - Intro con logo sin fondo (una vez por sesión; se salta tocando la pantalla).
 - Rendimiento: modo ligero automático (equipos con poca memoria o pocos núcleos, ahorro de datos o "reducir movimiento"): sin partículas ni desenfoques. En todos: menos partículas a 30 cuadros por segundo, sin desenfoque en tarjetas, sombras más simples, transición de página más ligera e imágenes en caché una semana.
+
+## Horarios con horas fijas, pantalla completa y más rendimiento
+- Horarios: sin columna Código; "Catedrático" ahora es "Docente"; el panel abre a pantalla completa, sólido y con fondo.
+- Las horas se eligen de una lista fija (7:00–7:50, 7:50–8:40, 8:40–9:30, descanso, 10:00–10:50 ... hasta 5:30–6:20). Las horas ocupadas por otra materia ese día salen deshabilitadas.
+- Rendimiento: el paquete se divide (`build.mjs` usa `splitting`; `index.html` carga `type="module"`), así Excel solo se descarga al importar cuentas. Sin partículas dentro de la app (solo en el acceso), sin inclinación de tarjetas con el mouse.
+- Importante: al compilar se crea la carpeta `public/chunks/`; hay que subirla junto con `bundle.js`.
