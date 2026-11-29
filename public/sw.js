@@ -1,4 +1,4 @@
-const CACHE = 'sharkdark-v62';
+const CACHE = 'sharkdark-v63';
 const ARCHIVOS = ['./', '/control-escolar', 'index.html', 'bundle.js', 'bundle.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-acceso-192.png', 'icon-acceso-512.png', 'icon-192-claro.png', 'icon-512-claro.png', 'img/logo-oscuro.png', 'img/logo-claro.png', 'img/tiburon.png', 'img/icono-tiburon.png', 'img/fondo-acceso.jpeg', 'fonts/Montserrat-var.woff', 'fonts/Lora-var.woff', 'img/tiburon-claro.png', 'img/logo-nuevo-claro.jpeg', 'img/logo-nuevo-oscuro.jpeg', 'img/acceso/panel-oscuro.webp', 'img/acceso/panel-oscuro-v.webp', 'img/acceso/panel-claro.webp', 'img/acceso/panel-claro-v.webp', 'img/acceso/logo-oscuro-recortado.png', 'img/acceso/logo-claro-sin-fondo.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(ARCHIVOS.map(f => c.add(f).catch(() => {})))));

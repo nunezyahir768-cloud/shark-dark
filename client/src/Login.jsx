@@ -127,7 +127,7 @@ export default function Login({ onOk, onInstall, installMessage }) {
   return (
     <main className="centro centro-login pc-escena">
       <FiltroLiquido />
-      <Particulas />
+      {!document.documentElement.dataset.ligero && <Particulas />}
       <PanelCristal vista={vista} fase={fase} compacto={compacto} etiqueta={etiquetas[vista]}>
         {vista === 'bienvenida' && <>
           <Cabecera />

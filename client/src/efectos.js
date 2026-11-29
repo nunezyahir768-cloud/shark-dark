@@ -30,9 +30,17 @@ function onda(e) {
   s.addEventListener('animationend', () => s.remove(), { once: true });
 }
 
+/* Modo ligero: en equipos modestos (poca memoria o pocos núcleos), con ahorro de datos o con "reducir movimiento"
+   se apagan las partículas, los desenfoques y las animaciones continuas para que la app no se trabe. */
+export function equipoModesto() {
+  const n = navigator;
+  return (n.deviceMemory && n.deviceMemory <= 4) || (n.hardwareConcurrency && n.hardwareConcurrency <= 4) || !!(n.connection && n.connection.saveData) || sinMovimiento();
+}
+
 export function iniciarEfectos() {
   if (window.__sdEfectos) return;
   window.__sdEfectos = true;
+  if (equipoModesto()) document.documentElement.dataset.ligero = '1';
 
   // Último clic: sirve de centro para la animación de cambio de tema
   addEventListener('pointerdown', e => { window.__sdClic = { x: e.clientX, y: e.clientY }; onda(e); }, true);
@@ -116,7 +124,7 @@ export function transicionTema(aplicar) {
    Solo en el estilo holográfico y respetando "reducir movimiento". */
 export function transicionPagina(aplicar) {
   const raiz = document.documentElement;
-  if (!document.startViewTransition || sinMovimiento() || raiz.dataset.estilo !== 'holo' || raiz.classList.contains('sd-cambiando-tema')) return aplicar();
+  if (!document.startViewTransition || raiz.dataset.ligero || raiz.dataset.estilo !== 'holo' || raiz.classList.contains('sd-cambiando-tema')) return aplicar();
   raiz.classList.add('sd-vt-pagina');
   const t = document.startViewTransition(() => { flushSync(aplicar); });
   t.finished.finally(() => raiz.classList.remove('sd-vt-pagina'));

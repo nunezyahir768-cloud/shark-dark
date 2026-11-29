@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { transicionTema, transicionPagina } from './efectos.js';
 import { Particulas } from './Acceso.jsx';
 import { BotonTema } from './Estilos.jsx';
+import Intro from './Intro.jsx';
 import SD from './sd.js';
 import Logo from './Logo.jsx';
 import Login, { CambiarPassword } from './Login.jsx';
@@ -165,12 +166,12 @@ function Shell({ ses, estilo }) {
   const tipoCuenta = rol === 'admin' ? 'Control Escolar' : ROL[rol];
   const nombreCuenta = rol === 'admin' ? (NOMBRE_AREA_ADMIN[areaAdmin] || 'Control Escolar') : ses.nombre;
   const iconoCampana = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>;
-  const paginaProps = ruta === 'inicio' ? { onTutorial: iniciarTutorial, menu, noLeidas, cuenta: nombreCuenta, tipo: tipoCuenta, onQr: rol === 'alumno' ? () => setQrBarra(true) : null } : {};
+  const paginaProps = ruta === 'inicio' ? { onTutorial: iniciarTutorial } : {};
   const ok = vinc.filter(v => v.estado === 'vinculado');
   return (
     <AlumnoCtx.Provider value={alumno}>
       <TutorCtx.Provider value={{ vinc, activo: alumno ? alumno.curp : '', setActivo: elegir }}>
-        {estilo === 'holo' && <Particulas />}
+        {estilo === 'holo' && !document.documentElement.dataset.ligero && <Particulas />}
         <div className={'app con-barra' + (tutorial ? ' tutorial-activo' : '')}>
           <aside className={'side' + (abre ? ' abre' : '')}>
             <div className="marca"><Logo darkIcon alt="TIBURONES CBTIS 170" /><span>TIBURONES<small>CBTIS 170</small></span></div>
@@ -228,6 +229,8 @@ export default function App() {
   const estilo = 'holo';              // un solo estilo: cristal holográfico
   // Cambio de tema con mancha de tinta desde el botón (si el navegador lo permite)
   const cambiarTema = useCallback(nuevo => transicionTema(() => flushSync(() => setTema(nuevo))), []);
+  const [intro, setIntro] = useState(() => { try { return !sessionStorage.getItem('sd_intro') && !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } });
+  const terminarIntro = useCallback(() => { try { sessionStorage.setItem('sd_intro', '1'); } catch { /* sin almacenamiento */ } setIntro(false); }, []);
   const controlRoute = location.pathname.replace(/\/+$/, '') === '/control-escolar';
   useEffect(() => {
     const capturar = e => { e.preventDefault(); setInstallPrompt(e); };
@@ -272,6 +275,7 @@ export default function App() {
   if (ses && ses.rol === 'admin' && !controlRoute) return null;
   const sesVisible = controlRoute && ses && ses.rol !== 'admin' ? null : ses;
   return (<>
+    {intro && <Intro onFin={terminarIntro} />}
     {ready && <BotonTema tema={tema} setTema={cambiarTema} />}
     {ready && (sesVisible ? (sesVisible.debeCambiarPassword ? <CambiarPassword onDone={() => setSes(SD.session())} /> : <Shell ses={sesVisible} estilo={estilo} />) : <Login onOk={() => { const ruta = rutaSolicitada.current; if (controlRoute && (!ruta || ruta === 'control-escolar')) location.hash = '#/inicio'; else if (ruta && !location.hash) location.hash = `#/${ruta}`; setSes(SD.session()); }} onInstall={instalar} installMessage={installMessage} />)}
   </>);

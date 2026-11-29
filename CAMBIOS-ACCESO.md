@@ -37,3 +37,11 @@ Restaura `Login.jsx`, `Logo.jsx` y `main.jsx` desde git (`git checkout -- client
 - Se eliminó "Opciones" (tema, estilo y tamaño de letra). El estilo queda fijo en Cristal holográfico.
 - Alumno: el botón "Mi QR" de la barra ahora es "Perfil" y abre un Speed Dial con "Ver perfil" y "Ver QR". Docente y tutor tienen "Perfil" dentro de "Más".
 - Horarios (Ing. Gabriela / Control): se captura el horario completo del grupo en una sola pantalla, una tarjeta por materia con las horas de lunes a viernes (7-8, 12-15, 7-8, 11-12). Se puede editar un horario ya capturado. Nueva ruta `POST /api/admin/horarios/grupo` y reglas en `horario-grupo-reglas.js` (con pruebas). Cada hora de la hoja equivale a un periodo de 50 min de la rejilla de la escuela; el descanso de 9:30 a 10:00 se respeta.
+
+## Horarios en tabla, Inicio simple, tutorial, intro y rendimiento
+- Horarios: botón "CREAR HORARIO" abre un panel con la tabla (código, asignatura, H, catedrático, lunes a viernes). "Ver horarios" muestra la tabla del grupo y "EDITAR ESTE HORARIO" la abre para modificarla.
+- Se quitó el cuadro del botón seleccionado en la barra inferior.
+- Inicio: solo el apartado de cada perfil y "Ver tutorial".
+- Tutorial: textos nuevos más claros y sin el paso "Cómo usar este tutorial".
+- Intro con logo sin fondo (una vez por sesión; se salta tocando la pantalla).
+- Rendimiento: modo ligero automático (equipos con poca memoria o pocos núcleos, ahorro de datos o "reducir movimiento"): sin partículas ni desenfoques. En todos: menos partículas a 30 cuadros por segundo, sin desenfoque en tarjetas, sombras más simples, transición de página más ligera e imágenes en caché una semana.

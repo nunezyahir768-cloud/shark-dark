@@ -25,7 +25,10 @@ const SECRET = process.env.TOKEN_SECRET;
 app.use(express.json({ limit: '200kb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public'), {
-    setHeaders: (res, file) => { if (file.endsWith('sw.js')) res.setHeader('Cache-Control', 'no-cache'); }
+    setHeaders: (res, file) => {
+        if (file.endsWith('sw.js')) res.setHeader('Cache-Control', 'no-cache');
+        else if (/[\\/]img[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=604800');   // imágenes: una semana
+    }
 }));
 
 /* ---------- Utilidades ---------- */

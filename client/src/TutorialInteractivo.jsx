@@ -2,45 +2,45 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 const EXPLICACIONES = {
-  inicio: 'Esta es la pantalla principal de tu cuenta. Desde aquí puedes volver a empezar el recorrido y consultar la información destacada. Para cambiar de sección, usa el menú lateral o los botones de navegación de la parte inferior. En cada paso del tutorial se ilumina una opción del menú para que sepas dónde encontrarla.',
+  inicio: 'Aquí empieza todo. Verás lo más importante de tu cuenta, como la clase de ahora, y desde este botón puedes repetir el tutorial. Para ir a otra sección usa la barra de abajo o el menú.',
   asistencia: {
-    alumno: 'Aquí puedes revisar las listas de asistencia que registraron tus docentes. Consulta por materia y fecha para distinguir los días que asististe, las faltas y las retardos. Si ves un dato que no coincide, habla con tu docente o con Control Escolar para que lo revisen.',
-    tutor: 'Selecciona al alumno que quieres consultar y revisa sus asistencias por materia y fecha. La lista permite identificar asistencias, faltas y retardos. Si tienes más de un alumno vinculado, cambia de alumno desde el selector de la pantalla.',
-    docente: 'Elige uno de tus grupos y la materia correspondiente para pasar lista. Marca el estado de cada alumno y guarda la lista para registrar la asistencia. También puedes consultar listas anteriores. Si no aparece un grupo o una materia, revisa tu horario o solicita que actualicen tu asignación.'
+    alumno: 'Aquí ves tus asistencias, faltas y retardos por materia y fecha. Si algún dato no coincide, avisa a tu docente o a Control Escolar para que lo revisen.',
+    tutor: 'Elige al alumno y revisa sus asistencias, faltas y retardos por materia y fecha. Si tienes varios alumnos vinculados, cámbialos desde el selector.',
+    docente: 'Elige tu grupo y la materia, marca a cada alumno y guarda la lista. También puedes consultar las listas anteriores. Si falta un grupo, revisa tu horario.'
   },
-  horario: 'Consulta las materias, los días y las horas de clase que corresponden a tu cuenta. Si eres tutor, selecciona primero al alumno que deseas revisar. Si eres docente, verás los grupos y clases que tienes asignados. El horario te ayuda a confirmar qué clase corresponde a cada bloque.',
+  horario: 'Consulta tus materias con sus días y horas. Si eres tutor, elige primero al alumno; si eres docente, verás los grupos que tienes asignados.',
   calificaciones: {
-    alumno: 'Consulta las calificaciones que tus docentes ya publicaron. Elige o revisa cada materia para ver las notas disponibles por parcial. Un parcial puede no mostrarse todavía si su periodo de captura sigue abierto; las notas aparecen cuando la escuela las publica.',
-    tutor: 'Selecciona al alumno vinculado y revisa sus calificaciones publicadas por materia y parcial. Si una nota aún no aparece, puede ser porque el docente todavía está capturándola o porque el parcial no se ha publicado.',
-    docente: 'Elige el grupo, la materia y el parcial para consultar o capturar las calificaciones de tus alumnos. Escribe cada nota dentro de la escala indicada y guarda los cambios. Revisa el grupo antes de guardar para asegurarte de que las notas correspondan a la clase correcta.',
-    admin: 'Esta sección es de consulta. Filtra por área y semestre, elige un grupo y selecciona el parcial para ver las calificaciones que capturaron los docentes. Cada columna corresponde a una materia y cada fila a un alumno.'
+    alumno: 'Consulta tus calificaciones por materia y parcial. Una nota aparece cuando tu docente la publica, así que puede tardar un poco.',
+    tutor: 'Elige al alumno y revisa sus calificaciones por materia y parcial. Si falta alguna, quizá el docente aún no la publica.',
+    docente: 'Elige el grupo, la materia y el parcial, escribe las notas y guarda. Revisa que el grupo sea el correcto antes de guardar.',
+    admin: 'Solo consulta. Filtra por área, semestre y grupo, y elige el parcial para ver las notas que capturaron los docentes.'
   },
   permisos: {
-    alumno: 'Consulta las solicitudes de permiso relacionadas con tu cuenta y revisa su estado. Si tienes dudas sobre una respuesta o necesitas solicitar un permiso, coméntalo con tu tutor o con la escuela.',
-    tutor: 'Elige al alumno, completa las fechas y explica el motivo para enviar una solicitud de permiso. Después puedes volver a esta sección para revisar si fue aprobada o si sigue pendiente.',
-    docente: 'Consulta las solicitudes de permiso de tus grupos y revisa su estado. Atiende las solicitudes que te correspondan según las indicaciones de la escuela.',
-    admin: 'Revisa las solicitudes de permiso pendientes y su información. Usa esta sección para dar seguimiento a cada solicitud de acuerdo con las reglas de la escuela.'
+    alumno: 'Aquí ves tus solicitudes de permiso y si ya fueron aprobadas o siguen pendientes. Para pedir uno nuevo, habla con tu tutor o con la escuela.',
+    tutor: 'Elige al alumno, escribe las fechas y el motivo, y envía la solicitud. Después vuelve aquí para ver si fue aprobada.',
+    docente: 'Consulta las solicitudes de permiso de tus grupos y su estado, y atiende las que te correspondan.',
+    admin: 'Revisa las solicitudes pendientes y dales seguimiento según las reglas de la escuela.'
   },
   avisos: {
-    alumno: 'Lee aquí los comunicados y notificaciones escolares. Abre cada aviso para revisar el mensaje completo y márcalo como revisado cuando termines.',
-    tutor: 'Consulta los comunicados de la escuela y las notificaciones relacionadas con tus alumnos. Revisa las fechas y las indicaciones; marca los avisos como revisados cuando los hayas leído.',
-    docente: 'Lee los comunicados escolares y avisos que te envía la administración. Vuelve a esta sección para consultar las indicaciones y fechas importantes.',
-    admin: 'Lic. Sara puede enviar comunicados a los grupos de usuarios que elija. En esta sección también puede programar un día o un periodo corto sin clases; esas fechas bloquean la asistencia y generan un aviso para la comunidad.'
+    alumno: 'Aquí llegan los comunicados y notificaciones de la escuela. Ábrelos para leerlos completos y márcalos como revisados.',
+    tutor: 'Aquí llegan los comunicados de la escuela y los avisos de tus alumnos. Léelos y márcalos como revisados.',
+    docente: 'Aquí encuentras los comunicados de la administración, con fechas e indicaciones importantes.',
+    admin: 'Envía comunicados a los grupos de usuarios que elijas y programa días sin clases. Esas fechas bloquean la asistencia y avisan a la comunidad.'
   },
   reportes: {
-    alumno: 'Consulta los reportes asociados con tu cuenta y revisa si tienen información de seguimiento. Si necesitas aclarar un reporte, pregunta a la persona que lo registró o a Control Escolar.',
-    tutor: 'Selecciona al alumno vinculado para consultar sus reportes y el seguimiento registrado por la escuela.',
-    docente: 'Registra un reporte seleccionando al alumno y describiendo lo ocurrido con claridad. Después podrás consultar tus reportes y el estado de revisión de Control Escolar.',
-    admin: 'Consulta los reportes enviados por docentes y administración, revisa su seguimiento y atiende los que estén pendientes de confirmación.'
+    alumno: 'Consulta los reportes de tu cuenta y su seguimiento. Si tienes dudas, pregunta a quien lo registró o a Control Escolar.',
+    tutor: 'Elige al alumno para ver sus reportes y el seguimiento que registró la escuela.',
+    docente: 'Elige al alumno, describe lo ocurrido y registra el reporte. Después puedes ver su estado de revisión.',
+    admin: 'Revisa los reportes enviados por docentes y administración, y atiende los que estén pendientes.'
   },
-  perfil: { tutor: 'Consulta tu perfil y el de tus alumnos vinculados, y cambia cuál estás viendo.', docente: 'Revisa tus datos y los grupos y materias que tienes asignados.' },
-  cuentas: 'Control Escolar organiza las cuentas en tres secciones: Alumnos, Tutores y Docentes. Abre una sección para buscar por nombre o CURP; en Alumnos también puedes filtrar por área, semestre y grupo. Desde cada cuenta están disponibles las acciones correspondientes, como cambiar el grupo de un alumno o vincular un tutor.',
-  grupos: 'Consulta los grupos existentes y las cuentas de alumnos registradas en cada uno. Las acciones disponibles permiten revisar o administrar las cuentas del grupo; eliminar cuentas de alumnos no elimina automáticamente las materias ni los horarios del grupo.',
-  clases: 'Administra las materias y asígnalas al grupo y docente correspondientes. Revisa cuidadosamente área, semestre y grupo para que cada clase quede en la lista correcta y aparezca en los horarios.',
-  horarios: 'Consulta o administra los horarios. Elige semestre, área y grupo para revisar las clases y sus horas. Al crear o cambiar un horario, verifica que los bloques no se encimen y que la materia y el docente sean correctos.',
-  periodos: 'Control Escolar configura las fechas oficiales del ciclo y de los parciales. Los parciales se habilitan en orden: el segundo aparece cuando termina el primero y el tercero cuando termina el segundo. Lic. Sara programa los días o periodos sin clases desde Notificaciones.',
-  historial: 'Consulta los cambios administrativos recientes, quién los realizó y cuándo. Puedes buscar una acción o un nombre para localizar un registro.',
-  escaner: 'Portero: activa la cámara y presenta los códigos QR uno tras otro. Cada lectura válida registra automáticamente entrada o salida según el último acceso del alumno. Si la conexión tarda, la aplicación pone las lecturas en fila.'
+  perfil: { tutor: 'Consulta tu perfil y el de tus alumnos vinculados, y cambia a quién estás viendo.', docente: 'Revisa tus datos y los grupos y materias que tienes asignados.' },
+  cuentas: 'Administra las cuentas de Alumnos, Tutores y Docentes. Busca por nombre o CURP y, en alumnos, filtra por área, semestre y grupo. Desde cada cuenta puedes editarla o vincular un tutor.',
+  grupos: 'Consulta los grupos y los alumnos de cada uno. Desde aquí puedes administrar las cuentas del grupo; borrar cuentas de alumnos no borra el grupo.',
+  clases: 'Crea las materias y asígnalas a su grupo y docente. Revisa bien área, semestre y grupo para que aparezcan en el horario correcto.',
+  horarios: 'Elige el grupo y abre la tabla de horario para capturar o editar todo en una sola pantalla: una fila por materia y las horas de lunes a viernes. Avisa si hay materias o docentes que se encimen.',
+  periodos: 'Configura las fechas del ciclo escolar y de los parciales. Cada parcial se habilita cuando termina el anterior.',
+  historial: 'Consulta los cambios administrativos recientes, quién los hizo y cuándo. Puedes buscar por acción o nombre.',
+  escaner: 'Activa la cámara y muestra el código QR de cada alumno. Cada lectura válida registra la entrada o la salida automáticamente.'
 };
 
 const texto = (key, rol) => {
@@ -51,8 +51,8 @@ const texto = (key, rol) => {
 export default function TutorialInteractivo({ rol, menu, enBarra = [], onMenu, onClose }) {
   const pasos = useMemo(() => {
     const orden = [...menu.filter(([k]) => enBarra.includes(k)).sort((a, b) => enBarra.indexOf(a[0]) - enBarra.indexOf(b[0])), ...menu.filter(([k]) => !enBarra.includes(k))];
-    const lista = [{ tipo: 'intro', titulo: 'Cómo usar este tutorial', texto: 'Avanza con “Siguiente” y usa “Anterior” si quieres volver a leer algo. En los pasos de secciones administrativas se abrirá el menú y se resaltará la opción correspondiente. Puedes omitir el recorrido en cualquier momento; no cambia ni guarda información de tu cuenta.' }, ...orden.map(([key, titulo]) => ({ tipo: 'menu', key, titulo, texto: texto(key, rol), enBarra: enBarra.includes(key) }))];
-    lista.push({ tipo: 'final', titulo: '¡Listo!', texto: 'Ya recorriste las secciones disponibles para tu cuenta. Cierra el tutorial o pulsa “Comenzar a utilizar TIBURONES” para volver a Inicio. Puedes repetir el tutorial más adelante desde las opciones de tu cuenta.' });
+    const lista = [...orden.map(([key, titulo]) => ({ tipo: 'menu', key, titulo, texto: texto(key, rol), enBarra: enBarra.includes(key) }))];
+    lista.push({ tipo: 'final', titulo: '¡Listo!', texto: 'Ya recorriste las secciones disponibles para tu cuenta. Cierra el tutorial o pulsa “Comenzar a utilizar TIBURONES” para volver a Inicio. Puedes repetirlo cuando quieras con el botón “Ver tutorial” de Inicio.' });
     return lista;
   }, [menu, rol, enBarra]);
   const [indice, setIndice] = useState(0);

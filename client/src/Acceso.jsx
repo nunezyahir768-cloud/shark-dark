@@ -29,14 +29,14 @@ export function Particulas() {
     const sprites = { oscuro: sprite(255, 64, 84), claro: sprite(196, 0, 26) };
 
     const crear = () => {
-      const n = Math.round(Math.min(70, Math.max(26, (innerWidth * innerHeight) / 17000)));
+      const n = Math.round(Math.min(36, Math.max(16, (innerWidth * innerHeight) / 30000)));
       ps = Array.from({ length: n }, () => {
         const a = rnd(0, Math.PI * 2), v = rnd(5, 15);
         return { x: rnd(0, W), y: rnd(0, H), vx: Math.cos(a) * v, vy: Math.sin(a) * v, ix: 0, iy: 0, r: rnd(.7, 2), a: rnd(.35, .9), f: rnd(0, 6.28), hx: 0, hy: 0, res: 0 };
       });
     };
     const medir = () => {
-      dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+      dpr = 1; W = innerWidth; H = innerHeight;
       cv.width = W * dpr; cv.height = H * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (!ps.length) crear();
       if (rm) dibujar(performance.now(), 0);
@@ -65,6 +65,7 @@ export function Particulas() {
 
     const bucle = t => {
       raf = requestAnimationFrame(bucle);
+      if (t - ult < 32) return;                      // 30 cuadros por segundo bastan para partículas
       const dt = Math.min(.05, (t - ult) / 1000); ult = t;
       energia += (objetivo - energia) * Math.min(1, dt * 3.5);
       dibujar(t, dt);
