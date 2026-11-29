@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import SD from './sd.js';
 import { conDescanso, Card, Hero, Banner, useBanner, QR, useDatos, useCached, useAlumno, TutorCtx, DIAS, hh, fmtF, hoyISO, post, msgErr, delGrupo, estadoHorario, resumenAsistencia, ListaFaltas, nombreGrupo, PanelEmergente } from './ui.jsx';
 import asistenciaReglas from './asistencia-reglas.js';
+import { ToggleTema, SelectorEstilo, ESTILOS } from './Estilos.jsx';
 const { fechaHoraMexico } = asistenciaReglas;
 
 const Sin = () => <Card><p className="vacio">No tienes un alumno vinculado. Pide a Servicios Escolares que vinculen a tu alumno con tu cuenta.</p></Card>;
@@ -413,9 +414,10 @@ function OpcionPanel({ id, titulo, resumen, abierta, onToggle, children }) {
   </Card>;
 }
 
-export function Opciones({ tema, setTema, tamanoFuente, setTamanoFuente, rol, onTutorial }) {
+export function Opciones({ tema, setTema, estilo, setEstilo, tamanoFuente, setTamanoFuente, rol, onTutorial }) {
   const [abierta, setAbierta] = useState(null);
   const nombreTema = { claro: 'Claro', oscuro: 'Oscuro', predeterminado: 'Predeterminado' }[tema];
+  const nombreEstilo = (ESTILOS.find(e => e[0] === estilo) || ESTILOS[0])[1];
   const nombreFuente = { pequena: 'Pequeña', normal: 'Normal', grande: 'Grande' }[tamanoFuente];
   const temas = [['predeterminado', 'Predeterminado'], ['claro', 'Claro'], ['oscuro', 'Oscuro']];
   const tamanos = [['pequena', 'Pequeña'], ['normal', 'Normal'], ['grande', 'Grande']];
@@ -432,9 +434,14 @@ export function Opciones({ tema, setTema, tamanoFuente, setTamanoFuente, rol, on
     <button className="btn sec tutorial-repetir" type="button" onClick={onTutorial}>Ver tutorial interactivo</button>
     <OpcionPanel id="tema" titulo="Tema" resumen={'Actual: ' + nombreTema} abierta={abierta} onToggle={alternar}>
       <p className="sub">Elige el aspecto de la aplicación. Predeterminado sigue el tema de tu dispositivo.</p>
+      <ToggleTema tema={tema} setTema={setTema} />
       <div className="opciones-elecciones" role="group" aria-label="Tema de la aplicación">
         {temas.map(([valor, texto]) => <button key={valor} type="button" className="opciones-eleccion" aria-pressed={tema === valor} onClick={() => setTema(valor)}>{texto}</button>)}
       </div>
+    </OpcionPanel>
+    <OpcionPanel id="estilo" titulo="Estilo de diseño" resumen={'Actual: ' + nombreEstilo} abierta={abierta} onToggle={alternar}>
+      <p className="sub">Cambia la forma de las tarjetas y botones. Funciona con el tema claro y oscuro.</p>
+      <SelectorEstilo estilo={estilo} setEstilo={setEstilo} />
     </OpcionPanel>
     <OpcionPanel id="fuente" titulo="Tamaño de fuente" resumen={'Actual: ' + nombreFuente} abierta={abierta} onToggle={alternar}>
       <p className="sub">Ajusta el tamaño de las letras en todas las secciones.</p>

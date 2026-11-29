@@ -1,7 +1,24 @@
 import { useEffect, useState } from 'react';
 import SD from './sd.js';
 import { Card } from './ui.jsx';
-import Logo from './Logo.jsx';
+import sonido from './sonido.js';
+import { Particulas, PanelCristal, BotonLiquido, CampoPassword, BotonSonido, FiltroLiquido, disparar, reducirMovimiento } from './Acceso.jsx';
+
+/* Acceso rediseñado: un solo panel de cristal para todas las pantallas.
+   IMPORTANTE: la autenticación (SD.identificarCuenta, SD.login, SD.activarCuenta, SD.solicitarRecuperacion)
+   y sus validaciones son las mismas de siempre. Aquí solo cambia la presentación y las transiciones.
+   Las animaciones nunca deciden si el acceso es válido: el éxito solo se muestra cuando el servidor respondió que sí. */
+
+const pausa = ms => new Promise(resolve => setTimeout(resolve, ms));
+// Solo para errores de red crudos del navegador; los mensajes del servidor se muestran tal cual.
+const ERROR_RED = /failed to fetch|networkerror|network request failed|load failed/i;
+
+const Cabecera = ({ control, sello }) => (
+  <>
+    <h1 className="pc-titulo">{control ? 'CONTROL ESCOLAR' : 'TIBURONES'}</h1>
+    <p className="pc-sello">{sello || 'CBTIS 170'}</p>
+  </>
+);
 
 export default function Login({ onOk, onInstall, installMessage }) {
   const controlEscolar = location.pathname.replace(/\/+$/, '') === '/control-escolar';
@@ -13,128 +30,206 @@ export default function Login({ onOk, onInstall, installMessage }) {
   const [etapa, setEtapa] = useState('curp'), [modo, setModo] = useState('login');
   const [requiereCodigoActivacion, setRequiereCodigoActivacion] = useState(false);
   const [enviado, setEnviado] = useState(false), [cargando, setCargando] = useState(false), [confirmar, setConfirmar] = useState(''), [codigoActivacion, setCodigoActivacion] = useState(''), [estadoAccion, setEstadoAccion] = useState('');
-  const esperarMinimo = inicio => new Promise(resolve => setTimeout(resolve, Math.max(0, 3000 - (Date.now() - inicio))));
+  const [fase, setFase] = useState('');
+  const esperarMinimo = inicio => pausa(Math.max(0, 3000 - (Date.now() - inicio)));
+  const ocupado = cargando || !!fase;
+
+  /* Glass Dissolve: el panel se disuelve (con partículas y luz roja) y luego se cambia el contenido. */
+  async function disolver() {
+    if (reducirMovimiento()) return;
+    sonido.disolver(); disparar('disolver'); setFase('saliendo'); await pausa(480);
+  }
+  async function ir(cambio) { if (ocupado) return; await disolver(); cambio(); setFase(''); }
+  /* Animación de éxito: solo se llama cuando la operación real ya terminó bien. */
+  async function exito(inicio) { await esperarMinimo(inicio); setEstadoAccion('listo'); sonido.exito(); await pausa(420); }
+  /* Animación de error: se corta de inmediato y muestra el mensaje del servidor (o aviso de conexión). */
+  function fallo(err) {
+    const m = (err && err.message) || '';
+    setMsg(!err.status && ERROR_RED.test(m) ? 'No se pudo conectar con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.' : m);
+    setEstadoAccion('error'); sonido.error(); setTimeout(() => setEstadoAccion(a => (a === 'error' ? '' : a)), 700);
+  }
+  const iniciarCarga = () => { setMsg(''); setCargando(true); setEstadoAccion('cargando'); sonido.morph(); return Date.now(); };
+  const terminar = () => { setCargando(false); setEstadoAccion(a => (a === 'error' ? a : '')); };
+
   async function abrirBienvenida() {
-    setCargando(true); setEstadoAccion('cargando');
-    await new Promise(resolve => setTimeout(resolve, 3000));
-    setEstadoAccion('listo'); await new Promise(resolve => setTimeout(resolve, 420));
-    sessionStorage.setItem('sd_bienvenida_vista', '1'); setBienvenida(false); setCargando(false); setEstadoAccion('');
+    if (ocupado) return;
+    setCargando(true); setEstadoAccion('cargando'); sonido.morph();
+    await pausa(3000);
+    setEstadoAccion('listo'); sonido.exito(); await pausa(420);
+    await disolver();
+    sessionStorage.setItem('sd_bienvenida_vista', '1'); setBienvenida(false); setFase(''); setCargando(false); setEstadoAccion('');
   }
   async function abrirControl() {
-    setCargando(true); setEstadoAccion('cargando');
-    await new Promise(resolve => setTimeout(resolve, 3000));
-    setEstadoAccion('listo'); await new Promise(resolve => setTimeout(resolve, 420));
-    setControlListo(true); setCargando(false); setEstadoAccion('');
+    if (ocupado) return;
+    setCargando(true); setEstadoAccion('cargando'); sonido.morph();
+    await pausa(3000);
+    setEstadoAccion('listo'); sonido.exito(); await pausa(420);
+    await disolver();
+    setControlListo(true); setFase(''); setCargando(false); setEstadoAccion('');
   }
   useEffect(() => {
     const actualizar = () => setEnLinea(navigator.onLine);
     addEventListener('online', actualizar); addEventListener('offline', actualizar);
     return () => { removeEventListener('online', actualizar); removeEventListener('offline', actualizar); };
   }, []);
+  // Las partículas se intensifican mientras se verifica algo.
+  useEffect(() => { disparar(estadoAccion === 'cargando' ? 'intenso' : 'calma'); }, [estadoAccion]);
+
   async function continuar(e) {
-    e.preventDefault(); setMsg(''); setCargando(true); setEstadoAccion('cargando'); const inicio = Date.now();
+    e.preventDefault(); if (ocupado) return; const inicio = iniciarCarga();
     try {
       const cuenta = await SD.identificarCuenta(u);
-      await esperarMinimo(inicio); setEstadoAccion('listo'); await new Promise(resolve => setTimeout(resolve, 420));
+      await exito(inicio); await disolver();
       setRol(cuenta.rol);
       setRequiereCodigoActivacion(!!cuenta.requiereCodigoActivacion);
       setPassword(''); setConfirmar(''); setCodigoActivacion('');
       setModo(cuenta.tienePassword ? 'login' : 'activar');
-      setEtapa('password');
-    } catch (err) { setMsg(err.message); }
-    finally { setCargando(false); setEstadoAccion(''); }
+      setEtapa('password'); setFase('');
+    } catch (err) { setFase(''); fallo(err); }
+    finally { terminar(); }
   }
   async function entrar(e) {
-    e.preventDefault(); setMsg(''); setCargando(true); setEstadoAccion('cargando'); const inicio = Date.now();
-    try { await SD.login(controlEscolar ? 'admin' : rol, u, password); await esperarMinimo(inicio); setEstadoAccion('listo'); await new Promise(resolve => setTimeout(resolve, 420)); localStorage.setItem('sd_rol', controlEscolar ? 'admin' : rol); onOk(); }
-    catch (err) { setMsg(err.message); }
-    finally { setCargando(false); setEstadoAccion(''); }
+    e.preventDefault(); if (ocupado) return; const inicio = iniciarCarga();
+    try {
+      await SD.login(controlEscolar ? 'admin' : rol, u, password);
+      await exito(inicio); localStorage.setItem('sd_rol', controlEscolar ? 'admin' : rol);
+      await disolver(); sonido.entrada(); onOk();
+    }
+    catch (err) { setFase(''); fallo(err); }
+    finally { terminar(); }
   }
   async function activar(e) {
-    e.preventDefault(); setMsg(''); setCargando(true); setEstadoAccion('cargando'); const inicio = Date.now();
-    try { await SD.activarCuenta(rol, u, codigoActivacion, password, confirmar); await esperarMinimo(inicio); setEstadoAccion('listo'); await new Promise(resolve => setTimeout(resolve, 420)); setModo('login'); setPassword(''); setConfirmar(''); setCodigoActivacion(''); setMsg('¡Contraseña creada! Inicia sesión con tu CURP y contraseña.'); }
-    catch (err) { setMsg(err.message); } finally { setCargando(false); setEstadoAccion(''); }
+    e.preventDefault(); if (ocupado) return; const inicio = iniciarCarga();
+    try {
+      await SD.activarCuenta(rol, u, codigoActivacion, password, confirmar);
+      await exito(inicio); await disolver();
+      setModo('login'); setPassword(''); setConfirmar(''); setCodigoActivacion(''); setMsg('¡Contraseña creada! Inicia sesión con tu CURP y contraseña.'); setFase('');
+    }
+    catch (err) { setFase(''); fallo(err); } finally { terminar(); }
   }
   async function pedir(e) {
-    e.preventDefault(); setMsg(''); setCargando(true); setEstadoAccion('cargando'); const inicio = Date.now();
-    try { await SD.solicitarRecuperacion(rol, u); await esperarMinimo(inicio); setEstadoAccion('listo'); await new Promise(resolve => setTimeout(resolve, 420)); setEnviado(true); }
-    catch (err) { setMsg(err.message); }
-    finally { setCargando(false); setEstadoAccion(''); }
+    e.preventDefault(); if (ocupado) return; const inicio = iniciarCarga();
+    try { await SD.solicitarRecuperacion(rol, u); await exito(inicio); await disolver(); setEnviado(true); setFase(''); }
+    catch (err) { setFase(''); fallo(err); }
+    finally { terminar(); }
   }
   const volverCurp = () => { setEtapa('curp'); setModo('login'); setPassword(''); setConfirmar(''); setCodigoActivacion(''); setRequiereCodigoActivacion(false); setMsg(''); setEnviado(false); };
-  if (bienvenida) return (
-    <main className="centro centro-login acceso-bienvenida">
-      <section className="bienvenida-glass" aria-label="Bienvenida a Tiburones">
-        <div className="bienvenida-marca"><Logo className="logo" darkIcon alt="TIBURONES CBTIS 170" /><p className="bienvenida-sello">CBTIS 170 · PORTAL ESCOLAR</p></div>
-        <h1>Bienvenido a<br /><span>TIBURONES</span></h1>
-        <p className="bienvenida-descripcion">Un espacio para mantenerte al día con tu vida escolar. Consulta clases, asistencia, calificaciones y avisos desde un solo lugar.</p>
-        <button className={'btn acceso-animado' + (estadoAccion === 'listo' ? ' exito' : '')} type="button" onClick={abrirBienvenida} disabled={cargando}>
-          <span className="acceso-btn-texto">{estadoAccion === 'listo' ? '¡Listo!' : cargando ? 'Preparando tu acceso…' : 'CONTINUAR'}</span><span className="acceso-btn-icono" aria-hidden="true">{estadoAccion === 'listo' ? '✓' : cargando ? '' : '→'}</span>
-        </button>
-        <span className="bienvenida-pie">Tu comunidad escolar, más cerca.</span>
-      </section>
-    </main>
-  );
-  if (controlEscolar && !controlListo) return (
-    <main className="centro centro-login acceso-control">
-      <section className="bienvenida-glass control-glass" aria-label="Acceso de Control Escolar">
-        <div className="bienvenida-marca"><Logo className="logo" darkIcon alt="TIBURONES CBTIS 170" /><p className="bienvenida-sello">CBTIS 170 · PORTAL ESCOLAR</p></div>
-        <h1>CONTROL<br /><span>ESCOLAR</span></h1>
-        <p className="bienvenida-descripcion">Acceso para el personal autorizado de Control Escolar.</p>
-        <button className={'btn acceso-animado' + (estadoAccion === 'listo' ? ' exito' : '')} type="button" onClick={abrirControl} disabled={cargando}>
-          <span className="acceso-btn-texto">{estadoAccion === 'listo' ? 'Acceso listo' : cargando ? 'Preparando acceso…' : 'CONTINUAR'}</span><span className="acceso-btn-icono" aria-hidden="true">{estadoAccion === 'listo' ? '✓' : cargando ? '' : '→'}</span>
-        </button>
-        <a className="login-control" href="/">Volver a TIBURONES</a>
-      </section>
-    </main>
-  );
+
+  const vista = bienvenida ? 'bienvenida'
+    : controlEscolar ? (controlListo ? 'control-pass' : 'control')
+    : modo === 'recuperar' ? (enviado ? 'recuperar-ok' : 'recuperar')
+    : modo === 'activar' ? 'activar'
+    : etapa === 'curp' ? 'curp' : 'password';
+  const compacto = vista !== 'bienvenida' && vista !== 'control';
+  const etiquetas = { bienvenida: 'Bienvenida a Tiburones', control: 'Acceso de Control Escolar', 'control-pass': 'Contraseña de Control Escolar', curp: 'Identificación con CURP', password: 'Contraseña', activar: 'Crear contraseña', recuperar: 'Recuperar contraseña', 'recuperar-ok': 'Solicitud enviada' };
+  const estadoRed = enLinea
+    ? (SD.offlineHabilitado ? 'Conectado. El acceso actualiza tus datos guardados.' : 'Conectado. El acceso offline se habilita en builds realizados con TOKEN_SECRET configurado.')
+    : 'Sin conexión: usa una cuenta que ya haya iniciado sesión en línea en este dispositivo.';
+
   return (
-    <main className="centro centro-login">
-      <Logo className="logo" darkIcon alt="TIBURONES CBTIS 170" />
-      <h1>{controlEscolar ? 'CONTROL ESCOLAR' : 'TIBURONES'}</h1>
-      <p className="sub" style={{ textAlign: 'center' }}>{controlEscolar ? 'CBTIS 170 · Portal administrativo' : 'CBTIS 170 · TIBURONES'}</p>
-      <Card key={controlEscolar ? 'control-password' : `${modo}-${etapa}`}>
-      {controlEscolar ? <form onSubmit={entrar}>
-          <label htmlFor="pw">Contraseña de acceso</label><input id="pw" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required />
-          <button className={'btn acceso-animado' + (estadoAccion === 'listo' ? ' exito' : '')} type="submit" disabled={cargando}><span className="acceso-btn-texto">{estadoAccion === 'listo' ? '¡Listo!' : cargando ? 'VERIFICANDO…' : 'ENTRAR'}</span><span className="acceso-btn-icono" aria-hidden="true">{estadoAccion === 'listo' ? '✓' : cargando ? '' : '→'}</span></button><p className="msg" role="alert">{msg}</p>
-        </form> : modo === 'recuperar' ? <form onSubmit={pedir}>
-          <h2>Recuperar contraseña</h2>
-          {!enviado ? <><p className="sub">La solicitud llegará a Servicios Escolares para su revisión.</p>
-            <label htmlFor="urec">CURP</label><input id="urec" value={u} onChange={e => setU(e.target.value.toUpperCase())} maxLength="18" placeholder="Tu CURP" required />
-            <button className="btn" type="submit" disabled={cargando}>{cargando ? 'ENVIANDO…' : 'ENVIAR SOLICITUD'}</button><p className="msg" role="alert">{msg}</p>
-          </> : <><p className="sub">Si la CURP corresponde a una cuenta, la solicitud fue enviada a Servicios Escolares.</p><button className="btn" type="button" onClick={volverCurp}>VOLVER</button></>}
-          {!enviado && <button type="button" className="mini" onClick={volverCurp}>Cancelar</button>}
-        </form> : modo === 'activar' ? <form onSubmit={activar}>
-          <h2>Crea tu contraseña</h2><p className="sub">Cuenta identificada como {rol}. {requiereCodigoActivacion ? 'Escribe el código que te entregó Servicios Escolares para restablecer el acceso.' : 'No necesitas un código de verificación para el primer acceso.'}</p>
-          <div className="paso-acceso" key="crear-password">
-            {requiereCodigoActivacion && <><label htmlFor="codigo-activacion">Código de activación</label><input id="codigo-activacion" value={codigoActivacion} onChange={e => setCodigoActivacion(e.target.value.toUpperCase())} autoComplete="one-time-code" required /></>}
-            <label htmlFor="nueva">Nueva contraseña</label><input id="nueva" type="password" value={password} onChange={e => setPassword(e.target.value)} minLength="4" autoComplete="new-password" required />
-            <label htmlFor="confirmar">Confirma tu contraseña</label><input id="confirmar" type="password" value={confirmar} onChange={e => setConfirmar(e.target.value)} minLength="4" autoComplete="new-password" required />
-          <button className={'btn acceso-animado' + (estadoAccion === 'listo' ? ' exito' : '')} type="submit" disabled={cargando}><span className="acceso-btn-texto">{estadoAccion === 'listo' ? '¡Listo!' : cargando ? 'GUARDANDO…' : 'CREAR MI CONTRASEÑA'}</span><span className="acceso-btn-icono" aria-hidden="true">{estadoAccion === 'listo' ? '✓' : cargando ? '' : '→'}</span></button><p className="msg" role="alert">{msg}</p>
+    <main className="centro centro-login pc-escena" onPointerDown={e => { if (e.target.closest && e.target.closest('button:not(.bl):not(.sd-sonido), a')) sonido.clic(); }}>
+      <FiltroLiquido />
+      <Particulas />
+      <BotonSonido />
+      <PanelCristal vista={vista} fase={fase} compacto={compacto} etiqueta={etiquetas[vista]}>
+        {vista === 'bienvenida' && <>
+          <Cabecera />
+          <p className="pc-desc">TIBURONES es una plataforma escolar que conecta a alumnos, tutores, docentes y personal administrativo, para facilitar la organización y la comunicación escolar.</p>
+          <BotonLiquido estado={estadoAccion} texto="CONTINUAR" textoCarga="Preparando tu acceso…" textoListo="¡Listo!" onClick={abrirBienvenida} disabled={ocupado} />
+          <p className="pc-pie">Tu comunidad escolar, más cerca.</p>
+        </>}
+
+        {vista === 'control' && <>
+          <Cabecera control sello="CBTIS 170 · PORTAL ADMINISTRATIVO" />
+          <p className="pc-desc">Acceso para el personal autorizado de Control Escolar.</p>
+          <BotonLiquido estado={estadoAccion} texto="CONTINUAR" textoCarga="Preparando acceso…" textoListo="Acceso listo" onClick={abrirControl} disabled={ocupado} />
+          <div className="pc-enlaces"><a className="pc-enlace suave" href="/">Volver a TIBURONES</a></div>
+        </>}
+
+        {vista === 'control-pass' && <>
+          <Cabecera control sello="CBTIS 170 · PORTAL ADMINISTRATIVO" />
+          <h2 className="pc-h2">Ingresa tu contraseña</h2>
+          <form onSubmit={entrar}>
+            <label htmlFor="pw">Contraseña de acceso</label>
+            <CampoPassword id="pw" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required />
+            <BotonLiquido type="submit" estado={estadoAccion} texto="ENTRAR" textoCarga="VERIFICANDO…" textoListo="¡Listo!" disabled={ocupado} />
+            <p className="msg" role="alert">{msg}</p>
+          </form>
+          <div className="pc-enlaces"><a className="pc-enlace suave" href="/">Volver a TIBURONES</a></div>
+        </>}
+
+        {vista === 'curp' && <>
+          <Cabecera />
+          <h2 className="pc-h2">Identifícate</h2>
+          <p className="sub">Escribe tu CURP para encontrar tu cuenta.</p>
+          <form onSubmit={continuar}>
+            <label htmlFor="u">CURP</label>
+            <input id="u" value={u} onChange={e => setU(e.target.value.toUpperCase())} placeholder="Tu CURP (18 caracteres)" maxLength="18" autoComplete="username" required />
+            <BotonLiquido type="submit" estado={estadoAccion} texto="CONTINUAR" textoCarga="BUSCANDO…" textoListo="Cuenta encontrada" disabled={ocupado} />
+            <p className="msg" role="alert">{msg}</p>
+            <p className="pc-nota" role="status">{estadoRed}</p>
+          </form>
+          <div className="pc-enlaces">
+            <p className="pc-nota" style={{ margin: 0 }}>La cuenta debe estar dada de alta por Servicios Escolares. En el primer acceso, crea una contraseña con tu CURP.</p>
+            <a className="pc-enlace" href="/control-escolar">Acceso de Control Escolar</a>
+            <button className="pc-enlace suave" type="button" onClick={onInstall}>Descargar acceso directo</button>
+            {installMessage && <p className="pc-nota" role="status" style={{ margin: 0 }}>{installMessage}</p>}
           </div>
-          <button type="button" className="mini" onClick={volverCurp}>Usar otra CURP</button>
-        </form> : <form onSubmit={etapa === 'curp' ? continuar : entrar}>
-          {etapa === 'curp' ? <div className="paso-acceso" key="curp">
-            <label htmlFor="u">CURP</label><input id="u" value={u} onChange={e => setU(e.target.value.toUpperCase())} placeholder="Tu CURP (18 caracteres)" maxLength="18" autoComplete="username" required />
-            <button className={'btn acceso-animado' + (estadoAccion === 'listo' ? ' exito' : '')} type="submit" disabled={cargando}><span className="acceso-btn-texto">{estadoAccion === 'listo' ? 'Cuenta encontrada' : cargando ? 'BUSCANDO…' : 'CONTINUAR'}</span><span className="acceso-btn-icono" aria-hidden="true">{estadoAccion === 'listo' ? '✓' : cargando ? '' : '→'}</span></button>
-          </div> : <div className="paso-acceso" key="login-password">
-            <p className="sub">Cuenta identificada como {rol}. CURP: <b>{u}</b></p>
-            <label htmlFor="pw">Contraseña</label><input id="pw" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required />
-            <button className={'btn acceso-animado' + (estadoAccion === 'listo' ? ' exito' : '')} type="submit" disabled={cargando}><span className="acceso-btn-texto">{estadoAccion === 'listo' ? '¡Acceso correcto!' : cargando ? 'VERIFICANDO…' : 'INICIAR SESIÓN'}</span><span className="acceso-btn-icono" aria-hidden="true">{estadoAccion === 'listo' ? '✓' : cargando ? '' : '→'}</span></button>
-            <button type="button" className="mini" onClick={() => { setModo('recuperar'); setMsg(''); }}>¿Olvidaste tu contraseña?</button>
-            <button type="button" className="mini" onClick={volverCurp}>Usar otra CURP</button>
-          </div>}
-          <p className="sub" role="status" style={{ margin: '10px 0 4px' }}>{enLinea
-            ? (SD.offlineHabilitado ? 'Conectado. El acceso actualiza tus datos guardados.' : 'Conectado. El acceso offline se habilita en builds realizados con TOKEN_SECRET configurado.')
-            : 'Sin conexión: usa una cuenta que ya haya iniciado sesión en línea en este dispositivo.'}</p>
-          <p className="msg" role="alert">{msg}</p>
-        </form>}
-      </Card>
-      {controlEscolar
-        ? <p className="sub" style={{ textAlign: 'center' }}><a href="/">Volver a TIBURONES</a></p>
-        : <div className="login-pie"><p className="sub">La cuenta debe estar dada de alta por Servicios Escolares. En el primer acceso, crea una contraseña con tu CURP.</p><a className="login-control" href="/control-escolar">Acceso de Control Escolar</a>
-          {modo === 'login' && etapa === 'curp' && <><button className="btn login-instalar" type="button" onClick={onInstall}>Descargar acceso directo</button>{installMessage && <p className="sub login-instalar-ayuda" role="status">{installMessage}</p>}</>}
-        </div>}
+        </>}
+
+        {vista === 'password' && <>
+          <Cabecera />
+          <h2 className="pc-h2">Ingresa tu contraseña</h2>
+          <p className="sub">Cuenta identificada como {rol}. CURP: <b>{u}</b></p>
+          <form onSubmit={entrar}>
+            <label htmlFor="pw">Contraseña</label>
+            <CampoPassword id="pw" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required />
+            <BotonLiquido type="submit" estado={estadoAccion} texto="INICIAR SESIÓN" textoCarga="VERIFICANDO…" textoListo="¡Acceso correcto!" disabled={ocupado} />
+            <p className="msg" role="alert">{msg}</p>
+            <div className="pc-fila">
+              <button type="button" className="mini" onClick={() => ir(() => { setModo('recuperar'); setMsg(''); })}>¿Olvidaste tu contraseña?</button>
+              <button type="button" className="mini" onClick={() => ir(volverCurp)}>Usar otra CURP</button>
+            </div>
+            <p className="pc-nota" role="status">{estadoRed}</p>
+          </form>
+        </>}
+
+        {vista === 'activar' && <>
+          <Cabecera />
+          <h2 className="pc-h2">Crea tu contraseña</h2>
+          <p className="sub">Cuenta identificada como {rol}. {requiereCodigoActivacion ? 'Escribe el código que te entregó Servicios Escolares para restablecer el acceso.' : 'No necesitas un código de verificación para el primer acceso.'}</p>
+          <form onSubmit={activar}>
+            {requiereCodigoActivacion && <><label htmlFor="codigo-activacion">Código de activación</label><input id="codigo-activacion" value={codigoActivacion} onChange={e => setCodigoActivacion(e.target.value.toUpperCase())} autoComplete="one-time-code" required /></>}
+            <label htmlFor="nueva">Nueva contraseña</label>
+            <CampoPassword id="nueva" value={password} onChange={e => setPassword(e.target.value)} minLength="4" autoComplete="new-password" required />
+            <label htmlFor="confirmar">Confirma tu contraseña</label>
+            <CampoPassword id="confirmar" value={confirmar} onChange={e => setConfirmar(e.target.value)} minLength="4" autoComplete="new-password" required />
+            <BotonLiquido type="submit" estado={estadoAccion} texto="CREAR MI CONTRASEÑA" textoCarga="GUARDANDO…" textoListo="¡Listo!" disabled={ocupado} />
+            <p className="msg" role="alert">{msg}</p>
+            <div className="pc-fila"><button type="button" className="mini" onClick={() => ir(volverCurp)}>Usar otra CURP</button></div>
+          </form>
+        </>}
+
+        {vista === 'recuperar' && <>
+          <Cabecera />
+          <h2 className="pc-h2">Recuperar contraseña</h2>
+          <p className="sub">La solicitud llegará a Servicios Escolares para su revisión.</p>
+          <form onSubmit={pedir}>
+            <label htmlFor="urec">CURP</label>
+            <input id="urec" value={u} onChange={e => setU(e.target.value.toUpperCase())} maxLength="18" placeholder="Tu CURP" required />
+            <BotonLiquido type="submit" estado={estadoAccion} texto="ENVIAR SOLICITUD" textoCarga="ENVIANDO…" textoListo="¡Enviada!" disabled={ocupado} />
+            <p className="msg" role="alert">{msg}</p>
+            <div className="pc-fila"><button type="button" className="mini" onClick={() => ir(volverCurp)}>Cancelar</button></div>
+          </form>
+        </>}
+
+        {vista === 'recuperar-ok' && <>
+          <Cabecera />
+          <h2 className="pc-h2">Solicitud enviada</h2>
+          <p className="sub">Si la CURP corresponde a una cuenta, la solicitud fue enviada a Servicios Escolares.</p>
+          <BotonLiquido estado="" texto="VOLVER" onClick={() => ir(volverCurp)} disabled={ocupado} />
+        </>}
+      </PanelCristal>
       <span className={'login-estado' + (enLinea ? ' conectado' : '')} role="status"><i aria-hidden="true" />{enLinea ? 'En línea' : 'Sin conexión'}</span>
     </main>
   );

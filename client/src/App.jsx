@@ -1,4 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
+import { flushSync } from 'react-dom';
+import { transicionTema } from './efectos.js';
 import SD from './sd.js';
 import Logo from './Logo.jsx';
 import Login, { CambiarPassword } from './Login.jsx';
@@ -139,7 +141,7 @@ function BarraInferior({ rol, menu, ruta, onMas, abierto, onQr, noLeidas }) {
   );
 }
 
-function Shell({ ses, tema, setTema, tamanoFuente, setTamanoFuente, onInstall, installMessage }) {
+function Shell({ ses, tema, setTema, estilo, setEstilo, tamanoFuente, setTamanoFuente, onInstall, installMessage }) {
   const rol = ses.rol, areaAdmin = rol === 'admin' ? localStorage.getItem('sd_admin_area') : '', menu = rol === 'admin' ? (MENU_ADMIN[areaAdmin] || MENU_ADMIN.portero) : MENU[rol], [abre, setAbre] = useState(false), [tutorial, setTutorial] = useState(false), [qrBarra, setQrBarra] = useState(false);
   const ruta = useRuta() || INICIO[rol];
   const noLeidas = useNoLeidas(ses, ruta), enBarra = clavesBarra(rol, menu), menuLateral = menu.filter(([k]) => !enBarra.includes(k));
@@ -163,7 +165,7 @@ function Shell({ ses, tema, setTema, tamanoFuente, setTamanoFuente, onInstall, i
   const tipoCuenta = rol === 'admin' ? 'Control Escolar' : ROL[rol];
   const nombreCuenta = rol === 'admin' ? (NOMBRE_AREA_ADMIN[areaAdmin] || 'Control Escolar') : ses.nombre;
   const iconoCampana = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>;
-  const paginaProps = ruta === 'opciones' ? { tema, setTema, tamanoFuente, setTamanoFuente, rol, onTutorial: iniciarTutorial } : ruta === 'inicio' ? { onTutorial: iniciarTutorial } : {};
+  const paginaProps = ruta === 'opciones' ? { tema, setTema, estilo, setEstilo, tamanoFuente, setTamanoFuente, rol, onTutorial: iniciarTutorial } : ruta === 'inicio' ? { onTutorial: iniciarTutorial } : {};
   const ok = vinc.filter(v => v.estado === 'vinculado');
   return (
     <AlumnoCtx.Provider value={alumno}>
@@ -221,6 +223,17 @@ export default function App() {
     const guardado = localStorage.getItem('sd_tema');
     return ['claro', 'oscuro', 'predeterminado'].includes(guardado) ? guardado : 'predeterminado';
   });
+  const [estilo, setEstiloEstado] = useState(() => {
+    const guardado = localStorage.getItem('sd_estilo');
+    return ['clasico', 'cristal', 'neo', 'bento'].includes(guardado) ? guardado : 'clasico';
+  });
+  // Cambio de tema con revelación circular desde donde se tocó (si el navegador lo permite)
+  const cambiarTema = useCallback(nuevo => transicionTema(() => flushSync(() => setTema(nuevo))), []);
+  // Cambio de estilo con desvanecido suave
+  const cambiarEstilo = useCallback(nuevo => {
+    const aplicar = () => flushSync(() => setEstiloEstado(nuevo));
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(aplicar); else aplicar();
+  }, []);
   const [tamanoFuente, setTamanoFuente] = useState(() => {
     const guardado = localStorage.getItem('sd_tamano_fuente');
     return ['pequena', 'normal', 'grande'].includes(guardado) ? guardado : 'normal';
@@ -256,19 +269,21 @@ export default function App() {
     };
     aplicarTema();
     root.dataset.tamanoFuente = tamanoFuente;
+    root.dataset.estilo = estilo;
+    localStorage.setItem('sd_estilo', estilo);
     localStorage.setItem('sd_tema', tema);
     localStorage.setItem('sd_tamano_fuente', tamanoFuente);
     if (tema === 'predeterminado') {
       preferenciaSistema.addEventListener('change', aplicarTema);
       return () => preferenciaSistema.removeEventListener('change', aplicarTema);
     }
-  }, [tema, tamanoFuente]);
+  }, [tema, tamanoFuente, estilo]);
   useEffect(() => {
     if (ses && ses.rol === 'admin' && !controlRoute) location.replace('/control-escolar' + (location.hash || (rutaSolicitada.current ? `#/${rutaSolicitada.current}` : '')));
   }, [ses, controlRoute]);
   if (ses && ses.rol === 'admin' && !controlRoute) return null;
   const sesVisible = controlRoute && ses && ses.rol !== 'admin' ? null : ses;
   return (<>
-    {ready && (sesVisible ? (sesVisible.debeCambiarPassword ? <CambiarPassword onDone={() => setSes(SD.session())} /> : <Shell ses={sesVisible} tema={tema} setTema={setTema} tamanoFuente={tamanoFuente} setTamanoFuente={setTamanoFuente} />) : <Login onOk={() => { const ruta = rutaSolicitada.current; if (controlRoute && (!ruta || ruta === 'control-escolar')) location.hash = '#/inicio'; else if (ruta && !location.hash) location.hash = `#/${ruta}`; setSes(SD.session()); }} onInstall={instalar} installMessage={installMessage} />)}
+    {ready && (sesVisible ? (sesVisible.debeCambiarPassword ? <CambiarPassword onDone={() => setSes(SD.session())} /> : <Shell ses={sesVisible} tema={tema} setTema={cambiarTema} estilo={estilo} setEstilo={cambiarEstilo} tamanoFuente={tamanoFuente} setTamanoFuente={setTamanoFuente} />) : <Login onOk={() => { const ruta = rutaSolicitada.current; if (controlRoute && (!ruta || ruta === 'control-escolar')) location.hash = '#/inicio'; else if (ruta && !location.hash) location.hash = `#/${ruta}`; setSes(SD.session()); }} onInstall={instalar} installMessage={installMessage} />)}
   </>);
 }
