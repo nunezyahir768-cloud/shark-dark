@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import SD from './sd.js';
 import { Card } from './ui.jsx';
-import sonido from './sonido.js';
-import { Particulas, PanelCristal, BotonLiquido, CampoPassword, BotonSonido, FiltroLiquido, disparar, reducirMovimiento } from './Acceso.jsx';
+import { Particulas, PanelCristal, BotonLiquido, CampoPassword, FiltroLiquido, disparar, reducirMovimiento } from './Acceso.jsx';
 
 /* Acceso rediseñado: un solo panel de cristal para todas las pantallas.
    IMPORTANTE: la autenticación (SD.identificarCuenta, SD.login, SD.activarCuenta, SD.solicitarRecuperacion)
@@ -36,34 +35,33 @@ export default function Login({ onOk, onInstall, installMessage }) {
 
   /* Glass Dissolve: el panel se disuelve (con partículas y luz roja) y luego se cambia el contenido. */
   async function disolver() {
-    if (reducirMovimiento()) return;
-    sonido.disolver(); disparar('disolver'); setFase('saliendo'); await pausa(480);
+    if (reducirMovimiento()) return; disparar('disolver'); setFase('saliendo'); await pausa(480);
   }
   async function ir(cambio) { if (ocupado) return; await disolver(); cambio(); setFase(''); }
   /* Animación de éxito: solo se llama cuando la operación real ya terminó bien. */
-  async function exito(inicio) { await esperarMinimo(inicio); setEstadoAccion('listo'); sonido.exito(); await pausa(420); }
+  async function exito(inicio) { await esperarMinimo(inicio); setEstadoAccion('listo'); await pausa(420); }
   /* Animación de error: se corta de inmediato y muestra el mensaje del servidor (o aviso de conexión). */
   function fallo(err) {
     const m = (err && err.message) || '';
     setMsg(!err.status && ERROR_RED.test(m) ? 'No se pudo conectar con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.' : m);
-    setEstadoAccion('error'); sonido.error(); setTimeout(() => setEstadoAccion(a => (a === 'error' ? '' : a)), 700);
+    setEstadoAccion('error'); setTimeout(() => setEstadoAccion(a => (a === 'error' ? '' : a)), 700);
   }
-  const iniciarCarga = () => { setMsg(''); setCargando(true); setEstadoAccion('cargando'); sonido.morph(); return Date.now(); };
+  const iniciarCarga = () => { setMsg(''); setCargando(true); setEstadoAccion('cargando'); return Date.now(); };
   const terminar = () => { setCargando(false); setEstadoAccion(a => (a === 'error' ? a : '')); };
 
   async function abrirBienvenida() {
     if (ocupado) return;
-    setCargando(true); setEstadoAccion('cargando'); sonido.morph();
+    setCargando(true); setEstadoAccion('cargando');
     await pausa(3000);
-    setEstadoAccion('listo'); sonido.exito(); await pausa(420);
+    setEstadoAccion('listo'); await pausa(420);
     await disolver();
     sessionStorage.setItem('sd_bienvenida_vista', '1'); setBienvenida(false); setFase(''); setCargando(false); setEstadoAccion('');
   }
   async function abrirControl() {
     if (ocupado) return;
-    setCargando(true); setEstadoAccion('cargando'); sonido.morph();
+    setCargando(true); setEstadoAccion('cargando');
     await pausa(3000);
-    setEstadoAccion('listo'); sonido.exito(); await pausa(420);
+    setEstadoAccion('listo'); await pausa(420);
     await disolver();
     setControlListo(true); setFase(''); setCargando(false); setEstadoAccion('');
   }
@@ -93,7 +91,7 @@ export default function Login({ onOk, onInstall, installMessage }) {
     try {
       await SD.login(controlEscolar ? 'admin' : rol, u, password);
       await exito(inicio); localStorage.setItem('sd_rol', controlEscolar ? 'admin' : rol);
-      await disolver(); sonido.entrada(); onOk();
+      await disolver(); onOk();
     }
     catch (err) { setFase(''); fallo(err); }
     finally { terminar(); }
@@ -127,10 +125,9 @@ export default function Login({ onOk, onInstall, installMessage }) {
     : 'Sin conexión: usa una cuenta que ya haya iniciado sesión en línea en este dispositivo.';
 
   return (
-    <main className="centro centro-login pc-escena" onPointerDown={e => { if (e.target.closest && e.target.closest('button:not(.bl):not(.sd-sonido), a')) sonido.clic(); }}>
+    <main className="centro centro-login pc-escena">
       <FiltroLiquido />
       <Particulas />
-      <BotonSonido />
       <PanelCristal vista={vista} fase={fase} compacto={compacto} etiqueta={etiquetas[vista]}>
         {vista === 'bienvenida' && <>
           <Cabecera />

@@ -33,7 +33,7 @@ const EXPLICACIONES = {
     docente: 'Registra un reporte seleccionando al alumno y describiendo lo ocurrido con claridad. Después podrás consultar tus reportes y el estado de revisión de Control Escolar.',
     admin: 'Consulta los reportes enviados por docentes y administración, revisa su seguimiento y atiende los que estén pendientes de confirmación.'
   },
-  opciones: 'Cambia el tema de la aplicación y el tamaño del texto para que la lectura te resulte más cómoda. Los cambios se aplican a tu cuenta en este dispositivo.',
+  perfil: { tutor: 'Consulta tu perfil y el de tus alumnos vinculados, y cambia cuál estás viendo.', docente: 'Revisa tus datos y los grupos y materias que tienes asignados.' },
   cuentas: 'Control Escolar organiza las cuentas en tres secciones: Alumnos, Tutores y Docentes. Abre una sección para buscar por nombre o CURP; en Alumnos también puedes filtrar por área, semestre y grupo. Desde cada cuenta están disponibles las acciones correspondientes, como cambiar el grupo de un alumno o vincular un tutor.',
   grupos: 'Consulta los grupos existentes y las cuentas de alumnos registradas en cada uno. Las acciones disponibles permiten revisar o administrar las cuentas del grupo; eliminar cuentas de alumnos no elimina automáticamente las materias ni los horarios del grupo.',
   clases: 'Administra las materias y asígnalas al grupo y docente correspondientes. Revisa cuidadosamente área, semestre y grupo para que cada clase quede en la lista correcta y aparezca en los horarios.',

@@ -1,0 +1,142 @@
+/* =====================================================================
+   INICIO + APP · Cristal holográfico (data-estilo="holo") · TIBURONES CBTIS 170
+   Solo presentación. Se carga después de acceso.css. Los demás estilos no se tocan.
+   ===================================================================== */
+
+/* ---------- Fondo y variables ---------- */
+html[data-estilo="holo"]{--h-vidrio:rgba(14,8,11,.5);--h-borde:rgba(255,255,255,.2);--h-linea:rgba(255,255,255,.13);--h-texto:#f7f5f5;--h-sec:rgba(255,255,255,.72);--h-rojo:#ff4a5c;--h-halo:rgba(214,0,15,.28)}
+html[data-estilo="holo"][data-tema="claro"]{--h-vidrio:rgba(255,255,255,.58);--h-borde:rgba(255,255,255,.9);--h-linea:rgba(29,32,40,.12);--h-texto:#1d2028;--h-sec:rgba(29,32,40,.72);--h-rojo:#b3001a;--h-halo:rgba(214,0,15,.14)}
+html[data-estilo="holo"] body{background:#07040a}
+html[data-estilo="holo"][data-tema="claro"] body{background:#e9ecf3}
+html[data-estilo="holo"] body::before{display:block;content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:1;transform:none;animation:none;-webkit-mask-image:none;mask-image:none;background:radial-gradient(70% 55% at 50% 12%,#220609 0,#0b0508 60%,#050306 100%)}
+html[data-estilo="holo"][data-tema="claro"] body::before{background:radial-gradient(70% 55% at 50% 10%,#fff 0,#eef0f6 58%,#dfe3ec 100%)}
+html[data-estilo="holo"] .app{position:relative;z-index:1;color:var(--h-texto)}
+
+/* ---------- Cristal en tarjetas, barra y menú ---------- */
+html[data-estilo="holo"] .card,
+html[data-estilo="holo"] .top,
+html[data-estilo="holo"] .nav-flotante,
+html[data-estilo="holo"] .side{background:var(--h-vidrio);-webkit-backdrop-filter:blur(16px) saturate(1.45);backdrop-filter:blur(16px) saturate(1.45);border:1px solid var(--h-borde);color:var(--h-texto);
+  box-shadow:inset 1px 1px 0 rgba(255,255,255,.22),0 0 40px var(--h-halo),0 18px 44px rgba(0,0,0,.35)}
+html[data-estilo="holo"][data-tema="claro"] .card,
+html[data-estilo="holo"][data-tema="claro"] .top,
+html[data-estilo="holo"][data-tema="claro"] .nav-flotante,
+html[data-estilo="holo"][data-tema="claro"] .side{box-shadow:inset 1px 1px 0 #fff,0 0 36px var(--h-halo),0 14px 36px rgba(70,40,50,.18)}
+html[data-estilo="holo"] .card{border-radius:22px}
+html[data-estilo="holo"] .card h2,html[data-estilo="holo"] .card h3{color:var(--h-texto)}
+html[data-estilo="holo"] .sub,html[data-estilo="holo"] .vacio,html[data-estilo="holo"] .card small{color:var(--h-sec)}
+html[data-estilo="holo"] .top{border-bottom-color:var(--h-linea)}
+@media(max-width:639px){html[data-estilo="holo"] .card,html[data-estilo="holo"] .nav-flotante{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--h-vidrio) 88%,transparent)}}
+html[data-estilo="holo"] .app.con-barra{animation-fill-mode:backwards}
+@media(max-width:860px){html[data-estilo="holo"] .side:not(.abre){visibility:hidden;transition:transform .25s,visibility 0s .25s}}
+
+/* ---------- Botones, campos y tablas ---------- */
+html[data-estilo="holo"] .btn{background:linear-gradient(135deg,#ee1d30,#a3000f);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:14px;box-shadow:0 8px 22px rgba(214,0,15,.38),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .2s,filter .2s,box-shadow .2s}
+html[data-estilo="holo"] .btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+html[data-estilo="holo"] .btn:active{transform:scale(.97)}
+html[data-estilo="holo"] input,html[data-estilo="holo"] select,html[data-estilo="holo"] textarea{background:rgba(255,255,255,.07);color:var(--h-texto);border:1px solid var(--h-borde);border-radius:12px}
+html[data-estilo="holo"][data-tema="claro"] input,html[data-estilo="holo"][data-tema="claro"] select,html[data-estilo="holo"][data-tema="claro"] textarea{background:rgba(255,255,255,.7)}
+html[data-estilo="holo"] input:focus,html[data-estilo="holo"] select:focus,html[data-estilo="holo"] textarea:focus{outline:0;border-color:var(--h-rojo);box-shadow:0 0 0 3px rgba(255,74,92,.28)}
+html[data-estilo="holo"] table{color:var(--h-texto)}
+html[data-estilo="holo"] th,html[data-estilo="holo"] td{border-color:var(--h-linea)}
+html[data-estilo="holo"] tbody tr{transition:background .2s}
+html[data-estilo="holo"] tbody tr:hover{background:rgba(255,74,92,.1)}
+html[data-estilo="holo"] .nav-flotante a,html[data-estilo="holo"] .side nav a{transition:background .25s,transform .25s,color .25s}
+html[data-estilo="holo"] .nav-flotante a:hover,html[data-estilo="holo"] .side nav a:hover{transform:translateY(-1px)}
+html[data-estilo="holo"] .nav-flotante a[aria-current],html[data-estilo="holo"] .nav-flotante a.activo,html[data-estilo="holo"] .side nav a.activo{background:rgba(255,74,92,.2);color:var(--h-texto);box-shadow:inset 0 0 0 1px rgba(255,74,92,.5)}
+
+/* ---------- Transición entre páginas: Glass Dissolve ---------- */
+html.sd-vt-pagina::view-transition-old(root){animation:h-sale .26s ease both}
+html.sd-vt-pagina::view-transition-new(root){animation:h-entra .36s cubic-bezier(.2,.8,.2,1) both}
+@keyframes h-sale{to{opacity:0;filter:blur(8px);transform:scale(.985)}}
+@keyframes h-entra{from{opacity:0;filter:blur(10px);transform:scale(1.012)}}
+
+/* ---------- Inicio ---------- */
+.ini{display:grid;gap:14px}
+.ini-hero{position:relative;overflow:hidden;isolation:isolate;border-radius:26px;padding:clamp(22px,5vw,34px) clamp(18px,4vw,28px);text-align:center;background:var(--card);border:1px solid var(--linea)}
+.ini-fondo{position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse 80% 90% at 50% 110%,rgba(238,29,48,.45),transparent 70%),url('/img/acceso/panel-oscuro-v.webp') center/cover;opacity:.9;animation:pc-deriva 30s ease-in-out infinite alternate}
+html[data-tema="claro"] .ini-fondo{background:radial-gradient(ellipse 80% 90% at 50% 110%,rgba(238,29,48,.22),transparent 70%),url('/img/acceso/panel-claro-v.webp') center/cover}
+.ini-fecha::first-letter{text-transform:uppercase}
+.ini-fecha{margin:0 0 6px;font-size:.78rem;letter-spacing:.04em;opacity:.8}
+.ini-saludo{margin:0;font-size:clamp(1.35rem,5.5vw,2rem);line-height:1.15}
+.ini-saludo span{display:block;margin-top:2px;color:var(--h-rojo,var(--rojo));font-weight:800;word-break:break-word}
+.ini-rol{margin:8px 0 0;font-size:.85rem;opacity:.85}
+.ini-etq{margin:0 0 6px;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.ini-chips{display:flex;gap:8px;flex-wrap:wrap}
+.ini-chip{display:grid;gap:1px;text-align:left;padding:9px 14px;border-radius:14px;cursor:pointer;color:inherit;font:inherit;background:var(--card);border:1px solid var(--linea);transition:transform .2s,border-color .2s,box-shadow .2s}
+.ini-chip small{opacity:.75;font-size:.72rem}
+.ini-chip[aria-pressed="true"]{border-color:#ff4a5c;box-shadow:0 0 0 3px rgba(255,74,92,.25),0 0 24px rgba(214,0,15,.3)}
+.ini-accesos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ini-accesos.uno{grid-template-columns:1fr}
+@container (min-width:520px){.ini-accesos{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ini-tile{position:relative;display:grid;align-content:start;gap:4px;padding:16px 14px;min-height:112px;border-radius:22px;text-decoration:none;text-align:left;cursor:pointer;color:inherit;font:inherit;background:var(--card);border:1px solid var(--linea);overflow:hidden;
+  animation:sd-sube .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*55ms + 120ms);transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,border-color .25s}
+.ini-tile::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 100% 0,rgba(255,74,92,.22),transparent 60%);opacity:0;transition:opacity .3s}
+.ini-tile:hover,.ini-tile:focus-visible{transform:translateY(-3px);border-color:#ff4a5c;box-shadow:0 14px 34px rgba(214,0,15,.28)}
+.ini-tile:hover::after,.ini-tile:focus-visible::after{opacity:1}
+.ini-tile:active{transform:scale(.97)}
+.ini-ico{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;margin-bottom:4px;background:linear-gradient(135deg,rgba(238,29,48,.9),rgba(140,0,14,.9));color:#fff;box-shadow:0 6px 16px rgba(214,0,15,.4),inset 0 1px 0 rgba(255,255,255,.35)}
+.ini-ico .menu-icon{width:22px;height:22px}
+.ini-t{font-weight:700;font-size:.95rem;color:var(--h-texto,var(--text))}
+.ini-tile small{opacity:.75;font-size:.74rem;line-height:1.3}
+.ini-tile .insignia{position:absolute;top:12px;right:12px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;display:grid;place-items:center;background:#ee1d30;color:#fff;font-size:.72rem;font-weight:700}
+.ini-pie{margin-top:2px}
+@keyframes sd-sube{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+html[data-estilo="holo"] .ini-hero,html[data-estilo="holo"] .ini-chip,html[data-estilo="holo"] .ini-tile{background:var(--h-vidrio);border-color:var(--h-borde);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);box-shadow:inset 1px 1px 0 rgba(255,255,255,.2),0 0 30px var(--h-halo)}
+html[data-estilo="holo"] .ini-hero{color:var(--h-texto)}
+@media(max-width:639px){html[data-estilo="holo"] .ini-tile,html[data-estilo="holo"] .ini-chip{-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* ---------- Vista previa en el selector de estilos ---------- */
+.est-holo .estilo-mini{background:radial-gradient(80% 80% at 50% 100%,rgba(238,29,48,.6),#0b0508 70%)}
+.est-holo .estilo-mini i{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.4)}
+
+/* ---------- Movimiento reducido ---------- */
+@media(prefers-reduced-motion:reduce){
+  .ini-tile,.ini-fondo{animation:none!important}
+  html.sd-vt-pagina::view-transition-old(root),html.sd-vt-pagina::view-transition-new(root){animation:none!important}
+  html[data-estilo="holo"] .btn,html[data-estilo="holo"] .ini-tile{transition:none}
+}
+
+/* ---------- Botón de tema (sol/luna) ---------- */
+.bt-tema{position:fixed;z-index:70;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:grid;place-items:center;width:42px;height:42px;padding:0;border-radius:50%;cursor:pointer;color:#fff;
+  background:rgba(14,8,12,.55);border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 6px 18px rgba(0,0,0,.35);transition:transform .25s cubic-bezier(.2,.8,.2,1),background .3s,box-shadow .3s}
+.bt-tema:hover{transform:translateY(-2px) rotate(8deg);box-shadow:0 10px 24px rgba(214,0,15,.35)}
+.bt-tema:active{transform:scale(.92)}
+.bt-tema svg{width:22px;height:22px;overflow:visible}
+.bt-cuerpo{transition:r .5s cubic-bezier(.4,0,.2,1)}
+.bt-corte{transform:translate(0,0);transition:transform .55s cubic-bezier(.4,0,.2,1)}
+.bt-rayos{transform-origin:12px 12px;transition:transform .6s cubic-bezier(.34,1.4,.5,1),opacity .35s}
+.bt-tema[data-oscuro="si"] .bt-cuerpo{r:6.5px}
+.bt-tema[data-oscuro="si"] .bt-corte{transform:translate(-9px,5px)}
+.bt-tema[data-oscuro="si"] .bt-rayos{transform:rotate(90deg) scale(.2);opacity:0}
+.bt-tema[data-oscuro="no"] .bt-rayos{animation:bt-gira 14s linear infinite}
+@keyframes bt-gira{to{transform:rotate(360deg)}}
+html[data-tema="claro"] .bt-tema{color:#b3001a;background:rgba(255,255,255,.75);border-color:rgba(255,255,255,.95);box-shadow:0 6px 18px rgba(70,40,50,.22)}
+/* En la app, la campana se recorre para dejarle lugar al botón */
+.top-primary{padding-right:52px}
+.top-primary .campana{margin-right:0}
+@media(prefers-reduced-motion:reduce){.bt-tema,.bt-corte,.bt-rayos,.bt-cuerpo{transition:none}.bt-tema[data-oscuro="no"] .bt-rayos{animation:none}}
+
+/* ---------- Speed Dial horizontal (Perfil del alumno) ---------- */
+.sd-dial-velo{position:fixed;inset:0;z-index:48;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+.sd-dial-velo.abre{opacity:1;visibility:visible;transition:opacity .25s}
+.sd-dial{position:fixed;z-index:49;left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 78px);transform:translateX(-50%);display:flex;gap:12px;pointer-events:none}
+.sd-dial.abre{pointer-events:auto}
+.sd-dial-op{display:flex;align-items:center;gap:9px;min-height:48px;padding:0 20px 0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);cursor:pointer;text-decoration:none;font:inherit;font-weight:700;font-size:.9rem;white-space:nowrap;color:#fff;
+  background:linear-gradient(135deg,#ee1d30,#a3000f);box-shadow:0 10px 26px rgba(214,0,15,.45),inset 0 1px 0 rgba(255,255,255,.35);
+  opacity:0;transform:translateY(18px) scale(.4);transition:opacity .2s,transform .2s}
+.sd-dial-op .menu-icon{width:22px;height:22px}
+.sd-dial.abre .sd-dial-op{opacity:1;transform:none;transition:opacity .3s calc(var(--d)*70ms),transform .45s cubic-bezier(.34,1.5,.5,1) calc(var(--d)*70ms)}
+.sd-dial-op:active{transform:scale(.95)!important}
+@media(prefers-reduced-motion:reduce){.sd-dial-op,.sd-dial.abre .sd-dial-op,.sd-dial-velo{transition:none}}
+
+/* ---------- Horario completo del grupo ---------- */
+.hg{display:grid;gap:12px}
+.hg-cab{display:flex;align-items:center;gap:10px;margin-bottom:6px}.hg-cab b{flex:1}
+.hg-dias{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
+.hg-dia label{display:block;margin:0 0 3px;text-align:center;font-size:.78rem;font-weight:700;opacity:.85}
+.hg-dia input{width:100%;min-width:0;padding:9px 4px;text-align:center;font-size:.9rem}
+.hg-mal{border-color:#ff4a5c!important;box-shadow:0 0 0 3px rgba(255,74,92,.25)}
+.solo-lector{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.hg-ayuda{margin:0}
+.hg-dia input::placeholder{opacity:.3}

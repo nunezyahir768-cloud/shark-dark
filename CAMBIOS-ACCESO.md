@@ -1,0 +1,39 @@
+# Rediseño de acceso — TIBURONES CBTIS 170
+
+Solo cambia la presentación. No se tocó: servidor, MongoDB, autenticación (`SD.identificarCuenta`, `SD.login`,
+`SD.activarCuenta`, `SD.solicitarRecuperacion`), validación de CURP, reglas de contraseña (`minLength=4`),
+roles, rutas ni asistencia QR.
+
+## Archivos
+- NUEVOS: `client/src/Acceso.jsx` (panel, partículas, botón líquido, campo de contraseña, botón de sonido),
+  `client/src/sonido.js` (sonidos sintetizados, sin archivos), `client/src/acceso.css`,
+  `public/img/acceso/*` (fondos WebP y logos sin recuadro).
+- MODIFICADOS: `client/src/Login.jsx` (presentación; mismas funciones de acceso), `client/src/Logo.jsx`
+  (opción `acceso` para el logo sin recuadro), `client/src/main.jsx` (importa acceso.css),
+  `public/sw.js` (caché v60 + imágenes nuevas).
+- `Login.original.jsx` NO se incluye; el original está en tu repositorio de git.
+
+## Adaptaciones funcionales (documentadas)
+1. Los botones se bloquean mientras corre la animación o la transición (evita doble envío).
+2. Si el navegador reporta un error de red crudo ("Failed to fetch"), se muestra:
+   "No se pudo conectar con el servidor…". Los demás mensajes son los del servidor, sin cambios.
+3. El éxito (palomita) solo aparece cuando el servidor ya respondió bien. Los errores se muestran al instante.
+4. La contraseña ahora tiene botón de mostrar/ocultar (los campos y sus reglas son los mismos).
+5. Sonidos: arrancan silenciados; se activan con el botón de arriba a la derecha y se recuerdan (`sd_sonido`).
+6. Con "reducir movimiento" no hay disolución, partículas en movimiento ni morph; todo sigue funcionando.
+
+## Para quitar el rediseño
+Restaura `Login.jsx`, `Logo.jsx` y `main.jsx` desde git (`git checkout -- client/src/Login.jsx ...`).
+
+## Inicio y funciones (cristal holográfico)
+- Nuevo `client/src/Inicio.jsx` (+ `iconos.jsx`, `inicio-holo.css`): Inicio para todos los perfiles (alumno, docente, tutor y áreas de Control Escolar) con saludo, tarjeta "Ahora"/ciclo, selector de alumno (tutor), accesos rápidos en cristal y botón de tutorial.
+- Estilo nuevo por defecto "Cristal holográfico" (`data-estilo="holo"`, clave `sd_estilo2`): fondo negro/rojo con partículas, tarjetas, menús, botones, campos y tablas en cristal, claro/oscuro.
+- Transición entre páginas "Glass Dissolve" (View Transitions; se desactiva con movimiento reducido).
+- Solo apariencia: no cambian datos, permisos, rutas ni lógica. Los demás estilos siguen disponibles en Opciones.
+- Instalar: `npm run build` y `npm start`.
+
+## Tema, Perfil y horarios completos
+- Botón sol/luna (arriba a la derecha, en el acceso y en toda la app) con transición de tinta. Se quitó el audio (`sonido.js`) y el botón de sonido.
+- Se eliminó "Opciones" (tema, estilo y tamaño de letra). El estilo queda fijo en Cristal holográfico.
+- Alumno: el botón "Mi QR" de la barra ahora es "Perfil" y abre un Speed Dial con "Ver perfil" y "Ver QR". Docente y tutor tienen "Perfil" dentro de "Más".
+- Horarios (Ing. Gabriela / Control): se captura el horario completo del grupo en una sola pantalla, una tarjeta por materia con las horas de lunes a viernes (7-8, 12-15, 7-8, 11-12). Se puede editar un horario ya capturado. Nueva ruta `POST /api/admin/horarios/grupo` y reglas en `horario-grupo-reglas.js` (con pruebas). Cada hora de la hoja equivale a un periodo de 50 min de la rejilla de la escuela; el descanso de 9:30 a 10:00 se respeta.

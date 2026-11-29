@@ -126,13 +126,6 @@ html[data-tema="claro"] .pc .mini,html[data-tema="claro"] .pc-enlace{background:
 @keyframes bl-sube{0%{transform:translate(0,0) scale(.2);opacity:0}30%{opacity:1}55%{transform:translate(0,-26px) scale(.7);opacity:1}100%{transform:translate(0,0) scale(.1);opacity:0}}
 @keyframes bl-sacude{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
 
-/* ---------- Botón de sonido ---------- */
-.sd-sonido{position:fixed;z-index:60;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid rgba(255,255,255,.26);border-radius:50%;background:rgba(14,8,12,.5);color:#fff;cursor:pointer;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:transform .2s ease,background .2s ease,box-shadow .2s ease}
-.sd-sonido svg{width:21px;height:21px}
-.sd-sonido:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.35)}
-.sd-sonido[aria-pressed="true"]{background:linear-gradient(135deg,#e71f34,#a90018);box-shadow:0 0 18px rgba(255,40,60,.5)}
-html[data-tema="claro"] .sd-sonido{background:rgba(255,255,255,.7);color:#7d0010;border-color:rgba(255,255,255,.9)}
-html[data-tema="claro"] .sd-sonido[aria-pressed="true"]{color:#fff}
 
 /* ---------- Estado de conexión: se mantiene, solo se acomoda ---------- */
 .centro-login.pc-escena .login-estado{position:relative;inset:auto;right:auto;bottom:auto;z-index:2;margin-top:18px;align-self:center}

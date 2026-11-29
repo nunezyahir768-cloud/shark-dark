@@ -12,6 +12,7 @@ const { crearTicketOffline } = require('./offline-auth');
 const { areasCoincidentes, areasDuplicadas } = require('./admin-auth');
 const { tipoAccesoValido, esMismoAcceso, decidirAcceso, crearRegistroAcceso } = require('./acceso-escolar');
 const { fechaHoraMexico, minutosDeHora, decidirRegistroAsistencia, validarAutorizacionCierre } = require('./client/src/asistencia-reglas');
+const { prepararFilas } = require('./horario-grupo-reglas');
 const { validarPeriodo, fechaValida, estadoPeriodo, eventosAutomaticosPeriodo } = require('./periodos-reglas');
 const webpush = require('web-push');
 
@@ -1421,6 +1422,49 @@ app.post('/api/admin/horarios/borrar', auth, adminDe('gabriela', 'control'), h(a
     await horarios.deleteOne({ _id: id });
     if (bloque) await registrarCambio(req, 'Horario eliminado', `${bloque.materia} · ${bloque.semestre} ${bloque.area} ${bloque.grupo} · ${bloque.inicio}-${bloque.fin}`);
     res.json({ ok: true });
+}));
+/* Horario completo de un grupo: se captura como la tabla impresa (una fila por materia, columnas lunes a viernes).
+   Primero se revisa todo; si algo está mal no se guarda nada. Los bloques que no cambian se conservan tal cual. */
+app.post('/api/admin/horarios/grupo', auth, adminDe('gabriela', 'control'), h(async (req, res) => {
+    const b = req.body || {}, area = s(b.area), semestre = s(b.semestre), grupo = s(b.grupo).toUpperCase();
+    const AREAS_OK = ['Programación', 'Ofimática', 'Enfermería', 'Electricidad', 'Laboratorios Químicos', 'Administración'];
+    if (!SEMESTRES_VALIDOS.includes(semestre) || !AREAS_OK.includes(area) || !['A', 'B', 'C'].includes(grupo)) return bad(res, 'Grupo inválido');
+    const prep = prepararFilas(b.filas, limpiaMat);
+    if (!prep.ok) return bad(res, prep.error);
+    const docentes = new Map();
+    for (const f of prep.filas) {
+        if (!docentes.has(f.docente)) { const dc = await usuarios.findOne({ _id: 'docente:' + f.docente }); if (!dc) return bad(res, `No encontré al catedrático de ${f.materia}.`, 404); docentes.set(f.docente, dc); }
+    }
+    const existentes = await horarios.find({ area, semestre, grupo, tipo: 'clase' }).toArray();
+    const idsViejos = new Set(existentes.map(x => x._id));
+    // el catedrático no puede estar en otro grupo a la misma hora
+    for (const f of prep.filas) for (const [dia, lista] of Object.entries(f.bloques)) for (const bl of lista) {
+        const cruce = await horarios.findOne({ tipo: 'clase', dia: Number(dia), docente: f.docente, _id: { $nin: [...idsViejos] }, inicio: { $lt: bl.fin }, fin: { $gt: bl.inicio } });
+        if (cruce) return bad(res, `${docentes.get(f.docente).nombre} ya tiene ${cruce.materia} (${cruce.semestre} ${cruce.area} ${cruce.grupo}) de ${cruce.inicio} a ${cruce.fin} ese día. Revisa ${f.materia}.`, 409);
+    }
+    // las materias se buscan o se crean con docente + nombre + grupo (igual que al añadir un bloque suelto)
+    const claseDe = new Map();
+    for (const f of prep.filas) {
+        let cl = await clases.findOne({ area, semestre, grupo, docente: f.docente, materia: { $regex: `^${f.materia.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } });
+        if (!cl) {
+            cl = { _id: crypto.randomBytes(4).toString('hex').toUpperCase(), materia: f.materia, area, semestre, grupo, docente: f.docente, docenteNombre: docentes.get(f.docente).nombre, horaInicio: '', horaFin: '' };
+            if (f.codigo) cl.codigo = f.codigo;
+            await clases.insertOne(cl);
+            await registrarCambio(req, 'Materia creada', `${f.materia} · ${semestre} ${area} ${grupo} · ${cl.docenteNombre}`);
+        } else if ((cl.codigo || '') !== f.codigo) await clases.updateOne({ _id: cl._id }, { $set: { codigo: f.codigo } });
+        claseDe.set(f, cl);
+    }
+    const nuevos = [];
+    for (const f of prep.filas) for (const [dia, lista] of Object.entries(f.bloques)) for (const bl of lista) nuevos.push({ claseId: claseDe.get(f)._id, dia: Number(dia), inicio: bl.inicio, fin: bl.fin, cl: claseDe.get(f) });
+    const clave = x => `${x.claseId}|${x.dia}|${x.inicio}|${x.fin}`;
+    const nuevasClaves = new Set(nuevos.map(clave)), viejasClaves = new Set(existentes.map(clave));
+    const quitar = existentes.filter(x => !nuevasClaves.has(clave(x))).map(x => x._id);
+    const poner = nuevos.filter(x => !viejasClaves.has(clave(x)));
+    if (quitar.length) await horarios.deleteMany({ _id: { $in: quitar } });
+    if (poner.length) await horarios.insertMany(poner.map(x => ({ _id: crypto.randomBytes(5).toString('hex'), area, semestre, grupo, dia: x.dia, inicio: x.inicio, fin: x.fin, tipo: 'clase', materia: x.cl.materia, claseId: x.claseId, docente: x.cl.docente, docenteNombre: x.cl.docenteNombre })));
+    await grupos.updateOne({ _id: `${semestre}|${area}|${grupo}` }, { $setOnInsert: { semestre, area, grupo, nombre: `${semestre} ${area} ${grupo}` } }, { upsert: true });
+    await registrarCambio(req, 'Horario del grupo guardado', `${semestre} ${area} ${grupo} · ${prep.filas.length} materias · ${poner.length} bloques nuevos, ${quitar.length} quitados`);
+    res.json({ ok: true, materias: prep.filas.length, agregados: poner.length, quitados: quitar.length });
 }));
 app.post('/api/admin/vincular', auth, soloAdmin, h(async (req, res) => {
     const t = s(req.body.tutor).toUpperCase(), a = s(req.body.alumno).toUpperCase();

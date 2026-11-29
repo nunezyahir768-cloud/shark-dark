@@ -4,7 +4,8 @@ import * as XL from './excel.js';
 import { descargarPlantillaCuentas, leerCuentasExcel } from './importar-cuentas.js';
 import { Card, Hero, Banner, useBanner, QR, DIAS, SEMESTRES, SEMESTRES_IMPARES, SEMESTRES_PARES, AREAS, hh, hoyISO, post, msgErr, nombreGrupo, etiquetaSemestre, conDescanso, descargar, PanelEmergente } from './ui.jsx';
 import { Camara } from './docente.jsx';
-import { InicioBienvenida } from './paginas.jsx';
+import InicioRol from './Inicio.jsx';
+import reglasHorario from '../../horario-grupo-reglas.js';
 
 function useServicios(cargarUsuarios = true) {
   const [u, setU] = useState([]), [g, setG] = useState([]), [c, setC] = useState([]), [h, setH] = useState([]);
@@ -17,8 +18,8 @@ function useServicios(cargarUsuarios = true) {
   return { u, g, c, h, cargar, error };
 }
 
-export function InicioAdmin({ onTutorial }) {
-  return <InicioBienvenida onTutorial={onTutorial} />;
+export function InicioAdmin(props) {
+  return <InicioRol {...props} />;
 }
 
 const sumar50 = h => { const [a, b] = (h || '').split(':').map(Number); if (Number.isNaN(a) || Number.isNaN(b)) return ''; const m = a * 60 + b + 50; return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -257,65 +258,84 @@ export function Clases() {
   </>);
 }
 
+const DIAS_COL = [[1, 'L', 'Lunes'], [2, 'M', 'Martes'], [3, 'X', 'Miércoles'], [4, 'J', 'Jueves'], [5, 'V', 'Viernes']];
+const filaVacia = () => ({ k: Math.random().toString(36).slice(2), codigo: '', materia: '', docente: '', celdas: {} });
+
+/* Horario completo del grupo, como la tabla impresa: una tarjeta por materia con sus horas de lunes a viernes.
+   Se guarda todo junto; al volver a elegir el grupo se abre el horario ya capturado para editarlo. */
 export function Horarios() {
   const { c, h, cargar, error } = useServicios(false), [b, ban] = useBanner();
   const [docentes, setDocentes] = useState([]);
-  const [f, setF] = useState({ docente: '', semestre: SEMESTRES[0], area: AREAS[0], grupo: 'A', materia: '', dia: 1, inicio: '07:00', fin: '07:50' });
   const [filtro, setFiltro] = useState({ semestre: '', area: '', grupo: '' });
-  const [formAbierto, setFormAbierto] = useState(false), [errorFormulario, setErrorFormulario] = useState('');
+  const [filas, setFilas] = useState([]), [msg, setMsg] = useState(''), [guardando, setGuardando] = useState(false), [version, setVersion] = useState(0);
   useEffect(() => { SD.api('/api/admin/docentes').then(setDocentes).catch(e => ban('err', 'No se pudieron cargar los docentes', msgErr(e))); }, []);
   const docs = [...docentes].sort((x, y) => x.nombre.localeCompare(y.nombre));
-  const misMaterias = [...new Set(c.filter(x => x.docente === f.docente).map(x => x.materia))].sort();
-  const filtroCompleto = Boolean(filtro.semestre && filtro.area && filtro.grupo);
-  const del = filtroCompleto ? h.filter(x => x.area === filtro.area && x.semestre === filtro.semestre && x.grupo === filtro.grupo) : [];
-  const tieneClases = del.some(x => x.tipo !== 'descanso');
-  const bloques = tieneClases ? conDescanso(del) : [];
-  const añadir = async e => {
-    e.preventDefault();
-    setErrorFormulario('');
-    if (!f.docente) return setErrorFormulario('Elige al docente.');
+  const completo = Boolean(filtro.semestre && filtro.area && filtro.grupo);
+  const mismoGrupo = x => x.area === filtro.area && x.semestre === filtro.semestre && x.grupo === filtro.grupo;
+  // Al elegir el grupo (o después de guardar) se arma la tabla con lo que ya existe
+  useEffect(() => {
+    setMsg('');
+    if (!completo) return setFilas([]);
+    const bloques = h.filter(x => mismoGrupo(x) && x.tipo !== 'descanso' && x.claseId);
+    const porClase = new Map();
+    for (const x of bloques) { if (!porClase.has(x.claseId)) porClase.set(x.claseId, []); porClase.get(x.claseId).push(x); }
+    const lista = [...porClase.entries()].map(([id, bl]) => {
+      const cl = c.find(k => k.id === id) || {};
+      const celdas = {}; for (const [d] of DIAS_COL) celdas[d] = reglasHorario.celdaDeBloques(bl.filter(x => x.dia === d));
+      return { k: id, codigo: cl.codigo || '', materia: cl.materia || bl[0].materia, docente: cl.docente || bl[0].docente || '', celdas };
+    }).sort((x, y) => x.materia.localeCompare(y.materia));
+    setFilas(lista.length ? lista : [filaVacia()]);
+  }, [filtro.semestre, filtro.area, filtro.grupo, version, h.length === 0]);
+  const cambiar = (k, campo, valor) => setFilas(l => l.map(f => f.k === k ? { ...f, [campo]: valor } : f));
+  const cambiarCelda = (k, d, valor) => setFilas(l => l.map(f => f.k === k ? { ...f, celdas: { ...f.celdas, [d]: valor } } : f));
+  const horasDe = f => DIAS_COL.reduce((n, [d]) => { const r = reglasHorario.leerCelda(f.celdas[d]); return n + (r.ok ? r.horas.length : 0); }, 0);
+  const revision = reglasHorario.prepararFilas(filas.filter(f => f.materia.trim() || f.docente || DIAS_COL.some(([d]) => (f.celdas[d] || '').trim())));
+  const guardar = async e => {
+    e.preventDefault(); setMsg('');
+    if (!revision.ok) return setMsg(revision.error);
+    setGuardando(true);
     try {
-      await post('/api/admin/horarios', { area: f.area, semestre: f.semestre, grupo: f.grupo, dia: +f.dia, inicio: f.inicio, fin: f.fin, tipo: 'clase', docente: f.docente, materia: f.materia });
-      ban('ok', 'Bloque añadido', `${f.materia} · ${DIAS[f.dia]} ${hh(f.inicio)} a ${hh(f.fin)}`);
-      setFiltro({ semestre: f.semestre, area: f.area, grupo: f.grupo });
-      setFormAbierto(false);
-      const sig = f.fin === '09:30' ? '10:00' : f.fin; setF({ ...f, inicio: sig, fin: sumar50(sig) }); cargar();
-    } catch (er) { setErrorFormulario(msgErr(er)); }
+      const r = await post('/api/admin/horarios/grupo', { ...filtro, filas: filas.filter(f => f.materia.trim() || f.docente || DIAS_COL.some(([d]) => (f.celdas[d] || '').trim())).map(({ k, ...f }) => f) });
+      ban('ok', 'Horario guardado', `${r.materias} materias · ${filtro.semestre} ${filtro.area} grupo ${filtro.grupo}`);
+      await cargar(); setVersion(v => v + 1);
+    } catch (er) { setMsg(msgErr(er)); }
+    setGuardando(false);
   };
-  const borrar = async x => { if (!confirm(`¿Quitar ${x.materia} del horario del ${DIAS[x.dia]}?`)) return; try { await post('/api/admin/horarios/borrar', { id: x.id }); cargar(); } catch (er) { ban('err', 'No se pudo', msgErr(er)); } };
   return (<>
-    <Hero titulo="Horarios" sub="Elige docente, grupo y materia. La materia se crea sola. El descanso de 9:30 a 10:00 ya está fijo." /><Banner b={b} />{error && <p className="msg" role="alert">{error}</p>}
-    <button className="btn" type="button" aria-haspopup="dialog" onClick={() => { setErrorFormulario(''); setFormAbierto(true); }}>CREAR HORARIO</button>
-    <PanelEmergente abierto={formAbierto} titulo="Crear horario" onCerrar={() => setFormAbierto(false)}>
-      <form onSubmit={añadir}>
-      <label>Docente</label><select value={f.docente} onChange={e => setF({ ...f, docente: e.target.value })} required><option value="">Selecciona un docente</option>{docs.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
-      {!docs.length && <p className="sub">Primero crea la cuenta del docente en Cuentas.</p>}
-      <label>Semestre</label><select value={f.semestre} onChange={e => setF({ ...f, semestre: e.target.value })}>{SEMESTRES.map(s => <option key={s} value={s}>{etiquetaSemestre(s)}</option>)}</select>
-      <label>Área</label><select value={f.area} onChange={e => setF({ ...f, area: e.target.value })}>{AREAS.map(s => <option key={s}>{s}</option>)}</select>
-      <label>Grupo</label><select value={f.grupo} onChange={e => setF({ ...f, grupo: e.target.value })}>{['A', 'B', 'C'].map(s => <option key={s}>{s}</option>)}</select>
-      <p className="sub">Si este grupo todavía no existe, se creará al guardar el horario. Puedes añadir las cuentas de alumnos después; al registrarlas con este semestre, área y grupo quedarán dentro del grupo y su horario ya estará listo.</p>
-      <label>Materia</label><input list="materias-docente" value={f.materia} onChange={e => setF({ ...f, materia: e.target.value })} placeholder="Nombre de la materia" maxLength="60" required />
-      <datalist id="materias-docente">{misMaterias.map(m => <option key={m} value={m} />)}</datalist>
-      <label>Día</label><select value={f.dia} onChange={e => setF({ ...f, dia: e.target.value })}>{[1, 2, 3, 4, 5, 6].map(d => <option key={d} value={d}>{DIAS[d]}</option>)}</select>
-      <div className="fila2"><div><label>De las</label><input type="time" value={f.inicio} onChange={e => setF({ ...f, inicio: e.target.value, fin: sumar50(e.target.value) })} required /></div><div><label>A las</label><input type="time" value={f.fin} onChange={e => setF({ ...f, fin: e.target.value })} required /></div></div>
-      {errorFormulario && <p className="msg" role="alert">{errorFormulario}</p>}
-      <button className="btn" type="submit">AÑADIR AL HORARIO</button>
-      </form>
-    </PanelEmergente>
-    <Card title="Ver horarios">
+    <Hero titulo="Horarios" sub="Captura el horario completo del grupo, como en la hoja impresa: una materia por fila y las horas de cada día." /><Banner b={b} />{error && <p className="msg" role="alert">{error}</p>}
+    <Card title="Grupo">
       <label htmlFor="horario-consulta-semestre">Semestre</label><select id="horario-consulta-semestre" value={filtro.semestre} onChange={e => setFiltro({ ...filtro, semestre: e.target.value })}><option value="">Elige semestre</option>{SEMESTRES.map(s => <option key={s} value={s}>{etiquetaSemestre(s)}</option>)}</select>
       <label htmlFor="horario-consulta-area">Área</label><select id="horario-consulta-area" value={filtro.area} onChange={e => setFiltro({ ...filtro, area: e.target.value })}><option value="">Elige área</option>{AREAS.map(s => <option key={s}>{s}</option>)}</select>
       <label htmlFor="horario-consulta-grupo">Grupo</label><select id="horario-consulta-grupo" value={filtro.grupo} onChange={e => setFiltro({ ...filtro, grupo: e.target.value })}><option value="">Elige grupo</option>{['A', 'B', 'C'].map(s => <option key={s}>{s}</option>)}</select>
+      <p className="sub">Si el grupo todavía no existe se crea al guardar. El descanso de 9:30 a 10:00 ya está fijo.</p>
     </Card>
-    {!filtroCompleto
-      ? <Card><p className="vacio">Elige semestre, área y grupo para ver su horario.</p></Card>
-      : tieneClases
-        ? <>
-          <Card title={`Horario de ${filtro.semestre} · ${filtro.area} · Grupo ${filtro.grupo}`} />
-          {[1, 2, 3, 4, 5, 6].filter(d => bloques.some(x => x.dia === d)).map(d => (
-            <Card key={d} title={DIAS[d]}><ul className="l">{bloques.filter(x => x.dia === d).sort((a, b) => a.inicio.localeCompare(b.inicio)).map(x => <li key={x.id}><span>{hh(x.inicio)} a {hh(x.fin)} - {x.materia}{x.docenteNombre ? ` · ${x.docenteNombre}` : ''}</span><span>{String(x.id).startsWith('desc') ? 'fijo' : <button className="mini rojo" onClick={() => borrar(x)}>Quitar</button>}</span></li>)}</ul></Card>))}
-          </>
-        : <Card><p className="vacio">Este grupo no existe o aún no tiene clases en su horario.</p></Card>}
+    {!completo ? <Card><p className="vacio">Elige semestre, área y grupo para ver o capturar su horario.</p></Card> : (
+      <form onSubmit={guardar} className="hg">
+        {!docs.length && <p className="sub">Primero crea las cuentas de los docentes en Cuentas.</p>}
+        <p className="sub hg-ayuda">Escribe las horas de cada día como en la hoja: <b>7-8</b>, <b>12-15</b> o <b>7-8, 11-12</b>. Las horas van de 7 a 15; deja vacío el día sin clase.</p>
+        {filas.map((f, i) => (
+          <Card key={f.k} className="hg-fila">
+            <div className="hg-cab"><b>Materia {i + 1}</b><span className="tag">{horasDe(f)} h</span>
+              <button type="button" className="mini rojo" aria-label={`Quitar la materia ${i + 1}`} onClick={() => setFilas(l => l.filter(x => x.k !== f.k))}>Quitar</button></div>
+            <div className="fila2">
+              <div><label>Código <small>(opcional)</small></label><input value={f.codigo} maxLength="30" onChange={e => cambiar(f.k, 'codigo', e.target.value)} placeholder="30225-0003" /></div>
+              <div><label>Asignatura</label><input value={f.materia} maxLength="60" onChange={e => cambiar(f.k, 'materia', e.target.value)} placeholder="Nombre de la materia" /></div>
+            </div>
+            <label>Catedrático</label>
+            <select value={f.docente} onChange={e => cambiar(f.k, 'docente', e.target.value)}><option value="">Selecciona un docente</option>{docs.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+            <div className="hg-dias">{DIAS_COL.map(([d, corto, largo]) => {
+              const r = reglasHorario.leerCelda(f.celdas[d]);
+              return <div key={d} className="hg-dia"><label title={largo}>{corto}<span className="solo-lector"> {largo}</span></label>
+                <input value={f.celdas[d] || ''} inputMode="text" aria-label={`${f.materia || 'Materia ' + (i + 1)}, ${largo}`} aria-invalid={!r.ok} className={r.ok ? '' : 'hg-mal'} onChange={e => cambiarCelda(f.k, d, e.target.value)} placeholder="7-8" /></div>;
+            })}</div>
+          </Card>
+        ))}
+        <button type="button" className="btn sec" onClick={() => setFilas(l => [...l, filaVacia()])}>+ AGREGAR MATERIA</button>
+        {msg && <p className="msg" role="alert">{msg}</p>}
+        {!msg && !revision.ok && <p className="sub" role="status">{revision.error}</p>}
+        <button className="btn" type="submit" disabled={guardando || !revision.ok}>{guardando ? 'GUARDANDO…' : 'GUARDAR HORARIO COMPLETO'}</button>
+      </form>
+    )}
   </>);
 }
 

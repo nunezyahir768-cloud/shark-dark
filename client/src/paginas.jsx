@@ -2,7 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import SD from './sd.js';
 import { conDescanso, Card, Hero, Banner, useBanner, QR, useDatos, useCached, useAlumno, TutorCtx, DIAS, hh, fmtF, hoyISO, post, msgErr, delGrupo, estadoHorario, resumenAsistencia, ListaFaltas, nombreGrupo, PanelEmergente } from './ui.jsx';
 import asistenciaReglas from './asistencia-reglas.js';
-import { ToggleTema, SelectorEstilo, ESTILOS } from './Estilos.jsx';
+import InicioRol from './Inicio.jsx';
 const { fechaHoraMexico } = asistenciaReglas;
 
 const Sin = () => <Card><p className="vacio">No tienes un alumno vinculado. Pide a Servicios Escolares que vinculen a tu alumno con tu cuenta.</p></Card>;
@@ -67,21 +67,23 @@ export function InicioBienvenida({ onTutorial }) {
   );
 }
 
-export function Inicio({ onTutorial }) {
+export function Inicio(props) {
   const ses = SD.session() || {};
   const alumno = useAlumno();
   const [horario] = useCached('horario', '/api/horarios');
   const [periodo] = useCached('periodo', '/api/periodos');
+  // Misma lógica de siempre; solo cambia dónde se muestra (dentro del nuevo Inicio).
+  let contenido = null;
   if (ses.rol === 'alumno' || ses.rol === 'docente') {
-    if (!periodo) return <Card><p className="vacio">Consultando el calendario escolar…</p></Card>;
-    if (!periodo.configurado || !periodo.estado?.enCiclo)
-      return <Card title={periodo.configurado ? 'Sin clases hoy' : 'Ciclo escolar'}>
+    if (!periodo) contenido = <Card><p className="vacio">Consultando el calendario escolar…</p></Card>;
+    else if (!periodo.configurado || !periodo.estado?.enCiclo)
+      contenido = <Card title={periodo.configurado ? 'Sin clases hoy' : 'Ciclo escolar'}>
         <p className="sub">{periodo.estado?.mensaje || 'Servicios Escolares aún no configura el calendario escolar.'}</p>
       </Card>;
+    else if (ses.rol === 'alumno') contenido = <ClaseAhora bl={alumno ? conDescanso(delGrupo(horario, alumno)) : []} />;
+    else contenido = <ClaseAhora bl={conDescanso(horario)} />;
   }
-  if (ses.rol === 'alumno') return <ClaseAhora bl={alumno ? conDescanso(delGrupo(horario, alumno)) : []} />;
-  if (ses.rol === 'docente') return <ClaseAhora bl={conDescanso(horario)} />;
-  return <InicioBienvenida onTutorial={onTutorial} />;
+  return <InicioRol {...props}>{contenido}</InicioRol>;
 }
 export function PerfilAlumno() {
   const al = useAlumno(), [tut, setTut] = useState([]);
@@ -401,57 +403,4 @@ export function Cuenta() {
     {yo && <Card title="Datos"><dl><dt>Nombre</dt><dd>{yo.nombre}</dd><dt>CURP</dt><dd>{yo.curp || yo.id}</dd>{yo.semestre && <><dt>Grupo</dt><dd>{yo.semestre} {yo.area} {yo.grupo}</dd></>}</dl></Card>}
     <Card><p className="vacio">Esta cuenta entra solo con la CURP. Si algún dato está mal, acude con Servicios Escolares.</p></Card>
   </>);
-}
-
-function OpcionPanel({ id, titulo, resumen, abierta, onToggle, children }) {
-  const expandida = abierta === id;
-  return <Card className="opciones-item">
-    <button className="opciones-campo" type="button" aria-haspopup="dialog" aria-expanded={expandida} onClick={() => onToggle(id)}>
-      <span className="opciones-campo-texto"><b>{titulo}</b><small>{resumen}</small></span>
-      <svg className={expandida ? 'opciones-chevron abierto' : 'opciones-chevron'} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-    </button>
-    <PanelEmergente abierto={expandida} titulo={titulo} onCerrar={() => onToggle(id)}>{children}</PanelEmergente>
-  </Card>;
-}
-
-export function Opciones({ tema, setTema, estilo, setEstilo, tamanoFuente, setTamanoFuente, rol, onTutorial }) {
-  const [abierta, setAbierta] = useState(null);
-  const nombreTema = { claro: 'Claro', oscuro: 'Oscuro', predeterminado: 'Predeterminado' }[tema];
-  const nombreEstilo = (ESTILOS.find(e => e[0] === estilo) || ESTILOS[0])[1];
-  const nombreFuente = { pequena: 'Pequeña', normal: 'Normal', grande: 'Grande' }[tamanoFuente];
-  const temas = [['predeterminado', 'Predeterminado'], ['claro', 'Claro'], ['oscuro', 'Oscuro']];
-  const tamanos = [['pequena', 'Pequeña'], ['normal', 'Normal'], ['grande', 'Grande']];
-  const alternar = id => setAbierta(actual => actual === id ? null : id);
-  const perfil = rol === 'tutor'
-    ? { resumen: 'Consulta tu perfil y el de tus alumnos vinculados.', descripcion: 'Revisa la información de tus alumnos vinculados y cambia cuál estás consultando.', ruta: '#/perfil', accion: 'Abrir perfiles' }
-    : rol === 'alumno'
-      ? { resumen: 'Consulta tus datos escolares y código QR.', descripcion: 'Revisa tu información académica y muestra tu código QR para registrar asistencia.', ruta: '#/perfil', accion: 'Abrir mi perfil' }
-      : rol === 'docente'
-        ? { resumen: 'Consulta tus datos y materias asignadas.', descripcion: 'Revisa tu perfil y los grupos y materias que tienes asignados.', ruta: '#/perfil', accion: 'Abrir mi perfil' }
-        : { resumen: 'Consulta los datos de tu cuenta.', descripcion: 'Revisa la información de tu cuenta de Control Escolar.', ruta: '#/perfil', accion: 'Abrir mi cuenta' };
-  return <>
-    <Hero titulo="Opciones" sub="Personaliza la apariencia de TIBURONES en este dispositivo." />
-    <button className="btn sec tutorial-repetir" type="button" onClick={onTutorial}>Ver tutorial interactivo</button>
-    <OpcionPanel id="tema" titulo="Tema" resumen={'Actual: ' + nombreTema} abierta={abierta} onToggle={alternar}>
-      <p className="sub">Elige el aspecto de la aplicación. Predeterminado sigue el tema de tu dispositivo.</p>
-      <ToggleTema tema={tema} setTema={setTema} />
-      <div className="opciones-elecciones" role="group" aria-label="Tema de la aplicación">
-        {temas.map(([valor, texto]) => <button key={valor} type="button" className="opciones-eleccion" aria-pressed={tema === valor} onClick={() => setTema(valor)}>{texto}</button>)}
-      </div>
-    </OpcionPanel>
-    <OpcionPanel id="estilo" titulo="Estilo de diseño" resumen={'Actual: ' + nombreEstilo} abierta={abierta} onToggle={alternar}>
-      <p className="sub">Cambia la forma de las tarjetas y botones. Funciona con el tema claro y oscuro.</p>
-      <SelectorEstilo estilo={estilo} setEstilo={setEstilo} />
-    </OpcionPanel>
-    <OpcionPanel id="fuente" titulo="Tamaño de fuente" resumen={'Actual: ' + nombreFuente} abierta={abierta} onToggle={alternar}>
-      <p className="sub">Ajusta el tamaño de las letras en todas las secciones.</p>
-      <div className="opciones-elecciones" role="group" aria-label="Tamaño de fuente">
-        {tamanos.map(([valor, texto]) => <button key={valor} type="button" className="opciones-eleccion" aria-pressed={tamanoFuente === valor} onClick={() => setTamanoFuente(valor)}>{texto}</button>)}
-      </div>
-    </OpcionPanel>
-    <OpcionPanel id="perfiles" titulo="Perfiles" resumen={perfil.resumen} abierta={abierta} onToggle={alternar}>
-      <p className="sub">{perfil.descripcion}</p>
-      <a className="btn sec opciones-accion" href={perfil.ruta}>{perfil.accion}</a>
-    </OpcionPanel>
-  </>;
 }
