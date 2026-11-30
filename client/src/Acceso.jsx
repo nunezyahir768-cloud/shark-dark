@@ -105,7 +105,7 @@ export function PanelCristal({ vista, fase, compacto, etiqueta, children }) {
     const previo = alto.current; n.style.height = '';
     const nuevo = n.offsetHeight; alto.current = nuevo;
     if (previo && Math.abs(previo - nuevo) > 3 && !sinMovimiento() && n.animate) {
-      n.animate([{ height: previo + 'px' }, { height: nuevo + 'px' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      n.animate([{ height: previo + 'px' }, { height: nuevo + 'px' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
     }
   }, [vista]);
   useEffect(() => {

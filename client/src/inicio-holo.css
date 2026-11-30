@@ -220,3 +220,10 @@ html[data-tema="claro"] .intro-t-sub{color:rgba(29,32,40,.75)}
 @keyframes intro-sale{to{opacity:0;visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.intro-t,.intro-t *{animation-duration:.01s!important;animation-delay:0s!important}}
 .panel-emergente:has(.hg-ed) .hg-horas .btn{width:auto;margin:0}
+
+/* Menú lateral: fondo sólido para que no se transparente el contenido de atrás */
+html[data-estilo="holo"] .side{background:linear-gradient(180deg,#160a0f 0,#0b0508 100%)!important;border-color:rgba(255,255,255,.16);box-shadow:0 0 0 1px rgba(0,0,0,.5),0 24px 60px rgba(0,0,0,.6)}
+html[data-estilo="holo"][data-tema="claro"] .side{background:linear-gradient(180deg,#fff 0,#f1f3f8 100%)!important;border-color:#d9dde7;box-shadow:0 24px 50px rgba(60,40,50,.25)}
+html[data-estilo="holo"] .side nav a{color:var(--h-texto)}
+html[data-estilo="holo"] .top{background:color-mix(in srgb,var(--h-vidrio) 70%,#0b0508)}
+html[data-estilo="holo"][data-tema="claro"] .top{background:rgba(255,255,255,.88)}

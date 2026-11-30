@@ -22,11 +22,15 @@ const PORT = process.env.PORT || 3000;
 const MONGODB_URI = process.env.MONGODB_URI;
 const SECRET = process.env.TOKEN_SECRET;
 
+let comprimir = null;
+try { comprimir = require('compression'); } catch { console.warn('Aviso: instala "compression" (npm install) para enviar las páginas comprimidas.'); }
+if (comprimir) app.use(comprimir());
 app.use(express.json({ limit: '200kb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public'), {
     setHeaders: (res, file) => {
         if (file.endsWith('sw.js')) res.setHeader('Cache-Control', 'no-cache');
+        else if (/[\\/]chunks[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');   // el nombre cambia si el contenido cambia
         else if (/[\\/]img[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=604800');   // imágenes: una semana
     }
 }));
@@ -50,10 +54,12 @@ const loginFallido = async k => {
 };
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
 
-const hashPw = (pw, salt = crypto.randomBytes(16).toString('hex')) =>
-    ({ salt, hash: crypto.scryptSync(pw, salt, 64).toString('hex') });
-const okPw = (pw, u) => {
-    const a = Buffer.from(crypto.scryptSync(pw, u.salt, 64).toString('hex')), b = Buffer.from(u.hash);
+// scrypt en segundo plano (hilos de libuv): el servidor sigue atendiendo a los demás mientras se verifica una contraseña
+const scryptAsync = (pw, salt) => new Promise((ok, fallo) => crypto.scrypt(pw, salt, 64, (e, k) => e ? fallo(e) : ok(k)));
+const hashPw = async (pw, salt = crypto.randomBytes(16).toString('hex')) =>
+    ({ salt, hash: (await scryptAsync(pw, salt)).toString('hex') });
+const okPw = async (pw, u) => {
+    const a = Buffer.from((await scryptAsync(pw, u.salt)).toString('hex')), b = Buffer.from(u.hash);
     return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
 const nuevoCodigoActivacion = () => crypto.randomBytes(9).toString('base64url').toUpperCase();
@@ -81,13 +87,26 @@ const leer = t => {
         return p.exp > Date.now() ? p : null;
     } catch { return null; }
 };
+// La sesión vigente de cada cuenta se recuerda 5 segundos para no consultar la base en cada petición.
+const cacheSesion = new Map();
+const SESION_TTL = 5000;
+const sesionVigente = async (idCuenta, campo) => {
+    const k = idCuenta + '|' + campo, hit = cacheSesion.get(k);
+    if (hit && Date.now() - hit.t < SESION_TTL) return hit.sid;
+    const cuenta = await usuarios.findOne({ _id: idCuenta }, { projection: { [campo]: 1 } });
+    const sid = cuenta ? cuenta[campo] || null : null;
+    if (cacheSesion.size > 5000) cacheSesion.clear();
+    cacheSesion.set(k, { sid, t: Date.now() });
+    return sid;
+};
+const olvidarSesion = idCuenta => { for (const k of cacheSesion.keys()) if (k.startsWith(idCuenta + '|')) cacheSesion.delete(k); };
 const auth = async (req, res, next) => {
     const p = leer((req.headers.authorization || '').replace('Bearer ', ''));
     if (!p) return bad(res, 'Sesion expirada', 401);
     try {
         const campoSesion = p.rol === 'admin' ? `sessionId_${p.adminArea}` : 'sessionId';
-        const cuenta = await usuarios.findOne({ _id: `${p.rol}:${p.id}` }, { projection: { [campoSesion]: 1 } });
-        if (!cuenta || !p.sid || cuenta[campoSesion] !== p.sid) return bad(res, 'Esta cuenta inicio sesion en otro dispositivo. Vuelve a entrar para continuar.', 401);
+        const sidActual = await sesionVigente(`${p.rol}:${p.id}`, campoSesion);
+        if (!sidActual || !p.sid || sidActual !== p.sid) return bad(res, 'Esta cuenta inicio sesion en otro dispositivo. Vuelve a entrar para continuar.', 401);
         req.u = p; next();
     } catch (e) { next(e); }
 };
@@ -346,7 +365,7 @@ app.post('/api/login', h(async (req, res) => {
             return bad(res, 'No se encontró la cuenta administrativa.', 401);
         }
         const sid = crypto.randomBytes(24).toString('base64url');
-        await usuarios.updateOne({ _id: admin._id }, { $set: { [`sessionId_${adminArea}`]: sid } });
+        await usuarios.updateOne({ _id: admin._id }, { $set: { [`sessionId_${adminArea}`]: sid } }); olvidarSesion(admin._id);
         const datos = publico(admin);
         const usuario = { ...datos, id: ADMIN_ID, curp: ADMIN_CURP, rol: 'admin', adminArea, debeCambiarPassword: false };
         return res.json({ token: firmar({ id: ADMIN_ID, rol: 'admin', adminArea, sid, nombre: admin.nombre, exp: Date.now() + 12 * 3600e3 }), usuario, offlineTicket: await firmarOffline(usuario) });
@@ -355,9 +374,9 @@ app.post('/api/login', h(async (req, res) => {
     if (!RX.curp.test(id)) return bad(res, 'Escribe una CURP v\u00e1lida');
     const u = await usuarios.findOne({ _id: `${rol}:${id}`, rol });
     if (!u) { await loginFallido(llave); return bad(res, 'No encontramos esa cuenta. Revisa la CURP con Servicios Escolares.', 401); }
-    if (!u.hash || (!password || !okPw(password, u))) { await loginFallido(llave); return bad(res, 'CURP o contraseña incorrectas', 401); }
+    if (!u.hash || (!password || !(await okPw(password, u)))) { await loginFallido(llave); return bad(res, 'CURP o contraseña incorrectas', 401); }
     const sid = crypto.randomBytes(24).toString('base64url');
-    await usuarios.updateOne({ _id: u._id }, { $set: { sessionId: sid } });
+    await usuarios.updateOne({ _id: u._id }, { $set: { sessionId: sid } }); olvidarSesion(u._id);
     const rolReal = u.rol === 'admin' ? 'admin' : rol;
     const datos = publico(u);
     const usuario = { ...datos, rol: rolReal, debeCambiarPassword: !!u.debeCambiarPassword };
@@ -398,7 +417,7 @@ const activarCuenta = h(async (req, res) => {
     if (!cuenta || !cuenta.debeCambiarPassword || (codigoRequerido && !codigoCoincide(codigo, cuenta.activationCodeHash))) {
         fallo(llave); return bad(res, 'No se pudo validar la cuenta. Revisa tu CURP o solicita ayuda a Servicios Escolares.', 401);
     }
-    const hp = hashPw(password);
+    const hp = await hashPw(password);
     const activada = await usuarios.updateOne({ _id: cuenta._id, debeCambiarPassword: true, requiereCodigoActivacion: codigoRequerido ? true : { $ne: true } }, { $set: { ...hp, debeCambiarPassword: false, passwordActualizada: new Date(), activadaPorUsuario: true }, $unset: { activationCodeHash: '', requiereCodigoActivacion: '' } });
     if (!activada.modifiedCount) return bad(res, 'El código ya fue utilizado o la cuenta ya se activó.', 409);
     fallos.delete(llave);
@@ -433,8 +452,8 @@ app.post('/api/cambiar-password', auth, h(async (req, res) => {
     if (!validaPassword(nueva)) return bad(res, 'La contrase\u00f1a debe tener entre 4 y 128 caracteres');
     const rol = req.u.rol === 'admin' ? 'admin' : req.u.rol;
     const u = await usuarios.findOne({ _id: `${rol}:${req.u.id}` });
-    if (!u || (u.hash ? !okPw(actual, u) : !u.debeCambiarPassword)) return bad(res, 'La contraseña actual no es correcta', 401);
-    const hp = hashPw(nueva);
+    if (!u || (u.hash ? !(await okPw(actual, u)) : !u.debeCambiarPassword)) return bad(res, 'La contraseña actual no es correcta', 401);
+    const hp = await hashPw(nueva);
     await usuarios.updateOne({ _id: u._id }, { $set: { ...hp, debeCambiarPassword: false, passwordActualizada: new Date() } });
     const usuario = { ...publico(u), id: req.u.id, rol, debeCambiarPassword: false };
     res.json({ ok: true, offlineTicket: await firmarOffline(usuario) });
@@ -1906,6 +1925,10 @@ async function iniciarServidor() {
         solicitudesRecuperacion = db.collection('solicitudesRecuperacion');
         intentosLogin = db.collection('intentosLogin');
         await intentosLogin.createIndex({ vence: 1 }, { expireAfterSeconds: 0 });
+        await horarios.createIndex({ area: 1, semestre: 1, grupo: 1 });
+        await horarios.createIndex({ docente: 1, dia: 1 });
+        await clases.createIndex({ area: 1, semestre: 1, grupo: 1 });
+        await clases.createIndex({ docente: 1 });
         auditoria = db.collection('auditoria');
         avisosLeidos = db.collection('avisosLeidos');
         reportesConducta = db.collection('reportesConducta');

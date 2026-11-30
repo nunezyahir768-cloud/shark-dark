@@ -51,3 +51,14 @@ Restaura `Login.jsx`, `Logo.jsx` y `main.jsx` desde git (`git checkout -- client
 - Las horas se eligen de una lista fija (7:00–7:50, 7:50–8:40, 8:40–9:30, descanso, 10:00–10:50 ... hasta 5:30–6:20). Las horas ocupadas por otra materia ese día salen deshabilitadas.
 - Rendimiento: el paquete se divide (`build.mjs` usa `splitting`; `index.html` carga `type="module"`), así Excel solo se descarga al importar cuentas. Sin partículas dentro de la app (solo en el acceso), sin inclinación de tarjetas con el mouse.
 - Importante: al compilar se crea la carpeta `public/chunks/`; hay que subirla junto con `bundle.js`.
+
+## Transiciones del acceso más fluidas
+- Las entradas y salidas del panel usan solo opacidad y movimiento (sin desenfoque animado) y el panel ya no usa `backdrop-filter`; el cambio de tamaño dura 380 ms y las sombras son más ligeras. En pruebas con el procesador 4 veces más lento, los cuadros lentos en CURP → Contraseña bajaron de 13 a 5 (oscuro) y de 5 a 0 (claro).
+- Menú lateral con fondo sólido.
+
+## Servidor: más capacidad bajo carga
+- Contraseñas con `crypto.scrypt` asíncrono (antes `scryptSync` congelaba el servidor en cada inicio de sesión).
+- Caché de 5 s de la sesión vigente: casi todas las peticiones ya no consultan la base de datos para validar sesión (se limpia al iniciar sesión).
+- Compresión de respuestas (paquete `compression`; hay que correr `npm install`). Si no está instalado, el servidor funciona igual y avisa.
+- Partes del paquete (`/chunks/`) con caché de un año; imágenes una semana.
+- Índices nuevos en horarios y clases.
