@@ -62,3 +62,8 @@ Restaura `Login.jsx`, `Logo.jsx` y `main.jsx` desde git (`git checkout -- client
 - Compresión de respuestas (paquete `compression`; hay que correr `npm install`). Si no está instalado, el servidor funciona igual y avisa.
 - Partes del paquete (`/chunks/`) con caché de un año; imágenes una semana.
 - Índices nuevos en horarios y clases.
+
+## Notificación de asistencia al alumno
+- Asistencia general (QR de entrada/salida) y por clase (docente, o confirmada tras revisión offline): el alumno recibe "Asistencia correcta" (o "con retardo") como push, aviso en Notificaciones y notificación dentro de la app.
+- No se repite en registros duplicados. Si falla el aviso, el registro de asistencia no se afecta.
+- Solo `server.js` cambió; el push requiere permiso de notificaciones y claves VAPID configuradas.

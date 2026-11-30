@@ -157,6 +157,10 @@ async function notificarAlumno(curp, id, titulo, texto, url, incluirTutores = tr
         } catch (e) { console.warn('No se pudo enviar push escolar:', e.message); }
     }
 }
+function asistenciaAlumno(alumno, id, titulo, texto) {
+    // Aviso al propio alumno (sin bloquear la respuesta ni afectar el registro si falla)
+    notificarAlumno(alumno.curp, `asistok:${id}`, titulo, `${titulo === 'Asistencia correcta' ? '✅' : '⚠️'} ${titulo}. ${texto}`, '/#/asistencia', false).catch(e => console.warn('No se pudo avisar asistencia al alumno:', e.message));
+}
 async function revisarRecordatoriosClase() {
     if (!recordatoriosPush) return;
     const partes = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
@@ -555,6 +559,7 @@ app.post('/api/portero/escanear', auth, adminDe('portero', 'control'), h(async (
         }
         const texto = `${alumno.nombre} ${tipoRegistro === 'entrada' ? 'entró' : 'salió'} de la escuela a las ${registro.hora}.`;
         await avisar(alumno, tipoRegistro, registro.hora, fecha, uid, '', texto);
+        asistenciaAlumno(alumno, uid, 'Asistencia correcta', `Tu ${tipoRegistro === 'entrada' ? 'entrada' : 'salida'} de la escuela fue registrada a las ${registro.hora}.`);
         const { _id, ...respuesta } = registro;
         res.json({ ...respuesta, duplicada: false });
     } finally {
@@ -757,6 +762,7 @@ app.post('/api/asistencias', auth, h(async (req, res) => {
     await asistencias.deleteOne({ _id: `F:${curp}:${decision.fecha}:${key}:${cl._id}` });
     await asistencias.deleteOne({ _id: `F:${curp}:${decision.fecha}:${key}` });
     if (estadoRegistro === 'retardo') await avisar(alumno, 'retardo', decision.hora, decision.fecha, s(a.uid), materia, `${alumno.nombre} llegó con retardo a ${materia} (${alumno.semestre} ${alumno.area} ${alumno.grupo}) a las ${decision.hora}.`);
+    asistenciaAlumno(alumno, s(a.uid), estadoRegistro === 'retardo' ? 'Asistencia con retardo' : 'Asistencia correcta', estadoRegistro === 'retardo' ? `Tu asistencia a ${materia} fue tomada con retardo (${decision.hora}).` : `Tu asistencia a ${materia} fue tomada correctamente (${decision.hora}).`);
     res.status(201).json({ ok: true, fecha: decision.fecha, hora: decision.hora, estado: estadoRegistro });
 }));
 
@@ -834,6 +840,10 @@ app.post('/api/asistencias/pendientes/:uid/resolver', auth, h(async (req, res) =
                 revisadoPor: req.u.id
             });
             const alumno = await usuarios.findOne({ _id: 'alumno:' + pendiente.curp, rol: 'alumno' });
+            if (alumno) {
+                const tarde = Number(minutosDeHora(pendiente.horaDeclarada)) > Number(minutosDeHora(pendiente.horaInicio)) + 10;
+                asistenciaAlumno(alumno, uid, tarde ? 'Asistencia con retardo' : 'Asistencia correcta', tarde ? `Tu asistencia a ${pendiente.materia} fue tomada con retardo (${pendiente.horaDeclarada}).` : `Tu asistencia a ${pendiente.materia} fue tomada correctamente (${pendiente.horaDeclarada}).`);
+            }
             if (alumno && Number(minutosDeHora(pendiente.horaDeclarada)) > Number(minutosDeHora(pendiente.horaInicio)) + 10)
                 await avisar(alumno, 'retardo', pendiente.horaDeclarada, pendiente.fecha, uid, pendiente.materia, `${alumno.nombre} llegó con retardo a ${pendiente.materia} (${pendiente.semestre} ${pendiente.area} ${pendiente.grupo}) a las ${pendiente.horaDeclarada}.`);
         }
