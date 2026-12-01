@@ -21,8 +21,9 @@ const Cabecera = ({ control, sello }) => (
 
 export default function Login({ onOk, onInstall, installMessage }) {
   const controlEscolar = location.pathname.replace(/\/+$/, '') === '/control-escolar';
-  const [bienvenida, setBienvenida] = useState(() => sessionStorage.getItem('sd_bienvenida_vista') !== '1');
-  const [controlListo, setControlListo] = useState(false);
+  /* Las pantallas de bienvenida (TIBURONES y Control Escolar) se quitaron: se entra directo a identificarse. */
+  const [bienvenida, setBienvenida] = useState(false);
+  const [controlListo, setControlListo] = useState(true);
   const [rol, setRol] = useState('');
   const [enLinea, setEnLinea] = useState(navigator.onLine);
   const [u, setU] = useState(''), [password, setPassword] = useState(''), [msg, setMsg] = useState('');

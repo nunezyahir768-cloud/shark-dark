@@ -80,3 +80,6 @@ Restaura `Login.jsx`, `Logo.jsx` y `main.jsx` desde git (`git checkout -- client
 ## Registro con filtros y calendario de periodos
 - Entradas y salidas (alumno y tutor): filtros por periodo (semana, mes, todo) y estado (todos, con retardo, sin salida); cada día es una tarjeta resumida ("Entró 07:02 · Salió 14:10") que se abre. Retardo = entrada después de las 07:10. El tutor ya cambia de alumno con el selector de Inicio.
 - Periodos escolares: calendario visual del ciclo (parciales en colores, ventanas de captura, días sin clases, marcador de hoy y "Hoy estás en el parcial N"). Se actualiza en vivo al editar las fechas.
+
+## Sin pantallas de bienvenida
+- Se quitaron las pantallas "TIBURONES" y "Control Escolar" con el botón CONTINUAR: ahora se abre directo la identificación con CURP (y la contraseña en /control-escolar).
