@@ -551,13 +551,13 @@ const { fechaHoraMexico } = asistenciaReglas;
   }
 
   function notificar(texto) {
-    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    if (!('Notification' in window) || Notification.permission !== 'granted' || notifApagadas()) return;
     const icono = document.documentElement.dataset.tema === 'oscuro' ? '/icon-192.png' : '/icon-192-claro.png';
     navigator.serviceWorker.ready.then(r => r.showNotification('TIBURONES', { body: texto, icon: icono, badge: icono })).catch(() => {});
   }
   async function registrarPush() {
     const s = ses();
-    if (!s?.token || s.offline || !('serviceWorker' in navigator) || !('PushManager' in window) || Notification.permission !== 'granted') return false;
+    if (!s?.token || s.offline || !('serviceWorker' in navigator) || !('PushManager' in window) || Notification.permission !== 'granted' || notifApagadas()) return false;
     const { clave } = await api('/api/push/clave-publica');
     if (!clave) throw new Error('El servidor aún no tiene configuradas las notificaciones push.');
     const reg = await navigator.serviceWorker.ready;
@@ -569,8 +569,17 @@ const { fechaHoraMexico } = asistenciaReglas;
     await api('/api/push/suscripcion', { method: 'POST', body: { subscription: sub.toJSON() } });
     return true;
   }
+  function notifApagadas() { try { return localStorage.getItem('sd_notif_off') === '1'; } catch { return false; } }
+  async function desactivarPush() {
+    try { localStorage.setItem('sd_notif_off', '1'); } catch { /* sin almacenamiento */ }
+    try {
+      const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+      if (sub) { const endpoint = sub.endpoint; await sub.unsubscribe(); try { await api('/api/push/suscripcion', { method: 'DELETE', body: { endpoint } }); } catch { /* se limpia solo al fallar un envío */ } }
+    } catch { /* sin push */ }
+  }
   async function permisoAvisos() {
     if (!('Notification' in window)) return 'denied';
+    try { localStorage.removeItem('sd_notif_off'); } catch { /* nada */ }
     const permiso = await Notification.requestPermission();
     if (permiso === 'granted') await registrarPush();
     return permiso;
@@ -728,5 +737,5 @@ const { fechaHoraMexico } = asistenciaReglas;
     try { const r = await api(path); await cacheGuardar(key, r); return r; }
     catch (e) { return cacheLeer(key, []); }
   }
-  const SD = { init, login, identificarCuenta, activarCuenta, activarAlumno, solicitarRecuperacion, cambiarPassword, logout, session: ses, asistencia, consultar, sync, scan, qr, datos, cierre, corregir, permisoAvisos, registrarPush, api, vinculos, alumnoActivo, notificar, cached, offlineHabilitado: offlineDisponible };
+  const SD = { init, login, identificarCuenta, activarCuenta, activarAlumno, solicitarRecuperacion, cambiarPassword, logout, session: ses, asistencia, consultar, sync, scan, qr, datos, cierre, corregir, permisoAvisos, registrarPush, desactivarPush, notifApagadas, api, vinculos, alumnoActivo, notificar, cached, offlineHabilitado: offlineDisponible };
   export default SD;

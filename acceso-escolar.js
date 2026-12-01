@@ -48,4 +48,30 @@ function crearRegistroAcceso({ uid, curp, alumno, tipo, actor, creado = new Date
   };
 }
 
-module.exports = { ESPERA_ACCESO_MIN, ESPERA_SALIDA_MIN, tipoAccesoValido, esMismoAcceso, decidirAcceso, crearRegistroAcceso };
+const MIN_ANTES_ENTRADA = 120, MIN_ANTES_SALIDA = 60, INICIO_DEFECTO = 7 * 60, SALIDA_DEFECTO = 14 * 60 + 10;
+const aMin = h => { const [a, b] = String(h || '').split(':').map(Number); return Number.isFinite(a) && Number.isFinite(b) ? a * 60 + b : null; };
+const aHora = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/* Ventanas del día según el horario: la entrada abre 2 h antes de la primera clase y cierra cuando abre
+   la salida, que empieza 1 h antes de que termine el primer grupo en salir. Sin horario cargado se usan horas por defecto. */
+function ventanaAcceso(bloquesDeHoy, minutoActual) {
+  const validos = (bloquesDeHoy || []).filter(b => aMin(b.inicio) !== null && aMin(b.fin) !== null);
+  let primerInicio = INICIO_DEFECTO, primeraSalida = SALIDA_DEFECTO, porDefecto = true;
+  if (validos.length) {
+    porDefecto = false;
+    primerInicio = Math.min(...validos.map(b => aMin(b.inicio)));
+    const finPorGrupo = new Map();
+    for (const b of validos) {
+      const k = `${b.area}|${b.semestre}|${b.grupo}`;
+      finPorGrupo.set(k, Math.max(finPorGrupo.get(k) || 0, aMin(b.fin)));
+    }
+    primeraSalida = Math.min(...finPorGrupo.values());
+  }
+  const entradaAbre = Math.max(0, primerInicio - MIN_ANTES_ENTRADA);
+  const salidaAbre = Math.max(entradaAbre, primeraSalida - MIN_ANTES_SALIDA);
+  const entrada = { abre: aHora(entradaAbre), cierra: aHora(salidaAbre), activa: minutoActual >= entradaAbre && minutoActual < salidaAbre };
+  const salida = { abre: aHora(salidaAbre), cierra: '23:59', activa: minutoActual >= salidaAbre };
+  return { entrada, salida, porDefecto, modo: entrada.activa ? 'entrada' : salida.activa ? 'salida' : null };
+}
+
+module.exports = { ventanaAcceso, ESPERA_ACCESO_MIN, ESPERA_SALIDA_MIN, tipoAccesoValido, esMismoAcceso, decidirAcceso, crearRegistroAcceso };

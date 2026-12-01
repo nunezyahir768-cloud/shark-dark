@@ -67,3 +67,16 @@ Restaura `Login.jsx`, `Logo.jsx` y `main.jsx` desde git (`git checkout -- client
 - Asistencia general (QR de entrada/salida) y por clase (docente, o confirmada tras revisión offline): el alumno recibe "Asistencia correcta" (o "con retardo") como push, aviso en Notificaciones y notificación dentro de la app.
 - No se repite en registros duplicados. Si falla el aviso, el registro de asistencia no se afecta.
 - Solo `server.js` cambió; el push requiere permiso de notificaciones y claves VAPID configuradas.
+
+## Interruptor de notificaciones (Ghost Trail)
+- En Notificaciones, "Permitir notificaciones" ahora es un interruptor con la animación Ghost Trail (la perilla deja una estela). Activar: pide permiso y vincula el dispositivo. Desactivar: quita la suscripción push del dispositivo y del servidor, y deja de mostrar avisos locales.
+- Si el navegador bloqueó el permiso, el interruptor se queda apagado y muestra cómo permitirlo (el navegador no deja que la app cambie un bloqueo).
+
+## Portero, permisos y campos
+- Portero: dos modos, "Escanear entrada" (abre 2 h antes de la primera clase del día y cierra cuando abre la salida) y "Escanear salida" (abre 1 h antes de que termine el primer grupo en salir). Sin horario cargado usa 07:00 y 14:10. Se valida también en el servidor (`/api/portero/ventana`). Se eliminó el botón manual: al escanear el QR (o escribir la CURP y OK) se registra directo.
+- Tutor: al pedir permiso debe anexar foto de su firma (se comprime a JPG); Servicios Escolares y el tutor pueden verla con "Ver firma".
+- Campos de formulario con borde marcado (oscuro en modo claro, claro en modo oscuro).
+
+## Registro con filtros y calendario de periodos
+- Entradas y salidas (alumno y tutor): filtros por periodo (semana, mes, todo) y estado (todos, con retardo, sin salida); cada día es una tarjeta resumida ("Entró 07:02 · Salió 14:10") que se abre. Retardo = entrada después de las 07:10. El tutor ya cambia de alumno con el selector de Inicio.
+- Periodos escolares: calendario visual del ciclo (parciales en colores, ventanas de captura, días sin clases, marcador de hoy y "Hoy estás en el parcial N"). Se actualiza en vivo al editar las fechas.

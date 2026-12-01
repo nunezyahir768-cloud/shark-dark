@@ -227,3 +227,56 @@ html[data-estilo="holo"][data-tema="claro"] .side{background:linear-gradient(180
 html[data-estilo="holo"] .side nav a{color:var(--h-texto)}
 html[data-estilo="holo"] .top{background:color-mix(in srgb,var(--h-vidrio) 70%,#0b0508)}
 html[data-estilo="holo"][data-tema="claro"] .top{background:rgba(255,255,255,.88)}
+
+/* Interruptor de notificaciones: Ghost Trail */
+.gt-fila{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;padding:12px 14px;border-radius:16px;cursor:pointer;background:rgba(127,127,160,.1);border:1px solid rgba(127,127,160,.2);-webkit-tap-highlight-color:transparent}
+.gt-fila:focus-visible{outline:2px solid #6d83ff;outline-offset:2px}
+.gt-fila[disabled]{opacity:.7}
+.gt-texto{display:flex;flex-direction:column;gap:2px}
+.gt-texto b{font-size:15px}.gt-texto small{font-size:12px;opacity:.7}
+.gt-pista{position:relative;flex:none;width:58px;height:34px;border-radius:999px;background:rgba(127,127,160,.35);transition:background .3s}
+.gt-fila.on .gt-pista{background:linear-gradient(90deg,#4c6bff,#7b8cff)}
+.gt-perilla,.gt-fantasma{position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.gt-perilla{transition:transform .32s cubic-bezier(.34,1.4,.5,1)}
+.gt-fila.on .gt-perilla{transform:translateX(24px)}
+.gt-fantasma{pointer-events:none;background:rgba(255,255,255,.8);box-shadow:none}
+
+/* Campos de formulario bien visibles (borde marcado en claro y oscuro) */
+html[data-estilo="holo"][data-tema="claro"] input:not([type=checkbox]):not([type=radio]):not([type=range]),
+html[data-estilo="holo"][data-tema="claro"] select,html[data-estilo="holo"][data-tema="claro"] textarea{background:#fff;border:1.5px solid #3b3f4a;box-shadow:inset 0 1px 2px rgba(0,0,0,.06)}
+html[data-estilo="holo"][data-tema="oscuro"] input:not([type=checkbox]):not([type=radio]):not([type=range]),
+html[data-estilo="holo"][data-tema="oscuro"] select,html[data-estilo="holo"][data-tema="oscuro"] textarea{border:1.5px solid rgba(255,255,255,.45)}
+html[data-estilo="holo"] input:not([type=checkbox]):not([type=radio]):focus,html[data-estilo="holo"] select:focus,html[data-estilo="holo"] textarea:focus{border-color:var(--h-rojo);box-shadow:0 0 0 3px rgba(238,29,48,.25)}
+
+/* Firma en permisos */
+.firma-img{display:block;max-width:100%;max-height:180px;margin:10px 0;border-radius:12px;border:1.5px solid rgba(127,127,160,.5);background:#fff;object-fit:contain}
+.firma-permiso{margin:6px 0}
+
+/* Portero: Escanear entrada / salida */
+.modos-acceso{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modo-acceso{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;text-align:center;padding:12px 8px;border-radius:14px;border:1.5px solid rgba(127,127,160,.4);opacity:.55;cursor:default}
+.modo-acceso b{font-size:15px}.modo-acceso small{font-size:12px;opacity:.85}
+.modo-acceso.on{opacity:1;border-color:#ee1d30;background:linear-gradient(135deg,rgba(238,29,48,.2),rgba(238,29,48,.06));box-shadow:0 0 0 3px rgba(238,29,48,.18)}
+
+/* Registro de entradas y salidas: filtros y días */
+.chips-filtro{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.chip-filtro{all:unset;box-sizing:border-box;padding:7px 14px;border-radius:999px;font-size:13px;cursor:pointer;border:1.5px solid rgba(127,127,160,.45);-webkit-tap-highlight-color:transparent}
+.chip-filtro.on{border-color:#ee1d30;background:rgba(238,29,48,.14);font-weight:600}
+.chip-filtro:focus-visible{outline:2px solid #6d83ff;outline-offset:2px}
+.dia-acceso{border:1px solid rgba(127,127,160,.3);border-radius:14px;margin:0 0 8px;overflow:hidden}
+.dia-acceso__cab{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:12px 14px;cursor:pointer}
+.dia-acceso__cab b{display:block;font-size:14px}.dia-acceso__cab small{display:block;font-size:12px;opacity:.75}
+.dia-acceso .l{margin:0;padding:4px 14px 10px;border-top:1px solid rgba(127,127,160,.25)}
+.tag.warn{background:rgba(240,170,40,.2);color:inherit}
+
+/* Calendario del ciclo */
+.cal-pista{position:relative;height:26px;border-radius:10px;background:rgba(127,127,160,.2);overflow:hidden}
+.cal-seg{position:absolute;top:0;bottom:0;border-radius:6px;opacity:.9}
+.cal-libre{position:absolute;top:0;bottom:0;width:3px;background:rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.cal-hoy{position:absolute;top:-2px;bottom:-2px;width:3px;background:#ee1d30;border-radius:2px;z-index:2}
+.cal-captura{position:relative;height:12px;margin-top:6px}
+.cal-cap{position:absolute;top:0;bottom:0;border-bottom:4px solid;border-radius:0 0 4px 4px}
+.cal-extremos{display:flex;justify-content:space-between;font-size:12px;opacity:.75;margin-top:2px}
+.cal-leyenda{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px;font-size:13px}
+.cal-leyenda i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:8px;vertical-align:-1px}
+.cal-punto-libre{background:#fff;border:1.5px solid #888}.cal-punto-hoy{background:#ee1d30}

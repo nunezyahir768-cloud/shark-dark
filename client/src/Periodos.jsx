@@ -29,6 +29,37 @@ const aFormulario = periodo => ({
 
 const etiquetaEstado = estado => ({ proximo: 'Próximo', 'en-curso': 'En curso', cerrado: 'Cerrado' }[estado] || 'Sin configurar');
 
+const COLORES = ['#4c6bff', '#12b886', '#f08c00'];
+const aDia = f => /^\d{4}-\d{2}-\d{2}$/.test(f || '') ? Date.UTC(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10)) / 864e5 : null;
+const fechaCorta = f => { const [, m, d] = f.split('-'); return `${Number(d)}/${Number(m)}`; };
+/* Calendario visual del ciclo: barra con cada parcial en su color, ventanas de captura, días sin clases y hoy. */
+function CalendarioCiclo({ form }) {
+  const i0 = aDia(form.inicioClases), i1 = aDia(form.finClases);
+  if (i0 === null || i1 === null || i1 <= i0) return <Card title="Calendario del ciclo"><p className="sub">Captura el inicio y el fin de clases para ver el calendario.</p></Card>;
+  const total = i1 - i0, pct = d => Math.max(0, Math.min(100, (d - i0) / total * 100));
+  const hoyF = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date()), hoy = aDia(hoyF);
+  const parciales = form.parciales.map((p, k) => ({ ...p, a: aDia(p.inicio), b: aDia(p.fin), ca: aDia(p.califAbre), cb: aDia(p.califCierra), color: COLORES[k] })).filter(p => p.a !== null && p.b !== null && p.b >= p.a);
+  const actual = parciales.find(p => hoy >= p.a && hoy <= p.b);
+  const resumen = hoy < i0 ? `Las clases inician el ${fechaCorta(form.inicioClases)} (en ${Math.round(i0 - hoy)} días).` : hoy > i1 ? 'El ciclo escolar ya terminó.' : actual ? `Hoy estás en el parcial ${actual.n}: ${Math.round(actual.b - hoy)} días restantes.` : 'Hoy no hay un parcial en curso.';
+  return <Card title="Calendario del ciclo">
+    <p className="sub" role="status">{resumen}</p>
+    <div className="cal-ciclo" role="img" aria-label={`Calendario del ciclo ${form.ciclo}`}>
+      <div className="cal-pista">
+        {parciales.map(p => <i key={p.n} className="cal-seg" style={{ left: pct(p.a) + '%', width: Math.max(1.5, pct(p.b) - pct(p.a)) + '%', background: p.color }} title={`Parcial ${p.n}`} />)}
+        {(form.diasSinClase || []).map(d => aDia(d.fecha) !== null && <i key={d.fecha} className="cal-libre" style={{ left: pct(aDia(d.fecha)) + '%' }} title={`${d.fecha} · ${d.motivo || 'Sin clases'}`} />)}
+        {hoy >= i0 && hoy <= i1 && <i className="cal-hoy" style={{ left: pct(hoy) + '%' }} title="Hoy" />}
+      </div>
+      <div className="cal-captura">{parciales.filter(p => p.ca !== null && p.cb !== null).map(p => <i key={p.n} className="cal-cap" style={{ left: pct(p.ca) + '%', width: Math.max(1.5, pct(p.cb) - pct(p.ca)) + '%', borderColor: p.color }} title={`Captura parcial ${p.n}`} />)}</div>
+      <div className="cal-extremos"><span>{fechaCorta(form.inicioClases)}</span><span>{fechaCorta(form.finClases)}</span></div>
+    </div>
+    <ul className="cal-leyenda">
+      {parciales.map(p => <li key={p.n}><i style={{ background: p.color }} />Parcial {p.n}: {fechaCorta(p.inicio)} a {fechaCorta(p.fin)}{p.ca !== null && p.cb !== null ? ` · captura ${fechaCorta(p.califAbre)} a ${fechaCorta(p.califCierra)}` : ''}</li>)}
+      <li><i className="cal-punto-libre" />Días sin clases ({(form.diasSinClase || []).length})</li>
+      <li><i className="cal-punto-hoy" />Hoy</li>
+    </ul>
+  </Card>;
+}
+
 export default function Periodos() {
   const [periodo, setPeriodo] = useState(null);
   const [form, setForm] = useState(vacio), [modificado, setModificado] = useState(false);
@@ -129,6 +160,7 @@ export default function Periodos() {
     {!periodo?.configurado && periodo && <Card title="Calendario sin configurar">
       <p className="sub">{periodo.estado?.mensaje || 'El calendario no está disponible en este dispositivo.'} La asistencia permanecerá bloqueada hasta que Control Escolar registre las fechas oficiales.</p>
     </Card>}
+    <CalendarioCiclo form={form} />
     <button className="btn" type="button" aria-haspopup="dialog" onClick={() => setPanelAbierto(true)}>CONFIGURAR PERIODOS</button>
     <PanelEmergente abierto={panelAbierto} titulo="Periodos escolares" onCerrar={() => setPanelAbierto(false)}>
     <form onSubmit={guardar}>

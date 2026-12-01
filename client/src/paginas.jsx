@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext, useRef, useMemo } from 'react';
 import SD from './sd.js';
 import { conDescanso, Card, Hero, Banner, useBanner, QR, useDatos, useCached, useAlumno, TutorCtx, DIAS, hh, fmtF, hoyISO, post, msgErr, delGrupo, estadoHorario, resumenAsistencia, ListaFaltas, nombreGrupo, PanelEmergente } from './ui.jsx';
 import asistenciaReglas from './asistencia-reglas.js';
@@ -7,39 +7,42 @@ const { fechaHoraMexico } = asistenciaReglas;
 
 const Sin = () => <Card><p className="vacio">No tienes un alumno vinculado. Pide a Servicios Escolares que vinculen a tu alumno con tu cuenta.</p></Card>;
 
+/* Interruptor "Ghost Trail": la perilla se desliza dejando una estela de imágenes que se desvanecen. */
 function BotonAvisos() {
-  const permisoActivo = () => typeof Notification !== 'undefined' && Notification.permission === 'granted';
-  const [activo, setActivo] = useState(permisoActivo), [error, setError] = useState(''), [vinculado, setVinculado] = useState(false), [cargando, setCargando] = useState(false);
+  const leer = () => typeof Notification !== 'undefined' && Notification.permission === 'granted' && !SD.notifApagadas();
+  const [activo, setActivo] = useState(leer), [error, setError] = useState(''), [cargando, setCargando] = useState(false), pista = useRef(null);
   useEffect(() => {
-    const revisar = () => setActivo(permisoActivo());
-    window.addEventListener('focus', revisar);
-    document.addEventListener('visibilitychange', revisar);
-    return () => {
-      window.removeEventListener('focus', revisar);
-      document.removeEventListener('visibilitychange', revisar);
-    };
+    const revisar = () => setActivo(leer());
+    window.addEventListener('focus', revisar); document.addEventListener('visibilitychange', revisar);
+    if (leer()) SD.registrarPush().catch(e => setError(e.message || 'No se pudo vincular este dispositivo con el servidor.'));
+    return () => { window.removeEventListener('focus', revisar); document.removeEventListener('visibilitychange', revisar); };
   }, []);
-  useEffect(() => {
-    if (!permisoActivo()) return;
-    SD.registrarPush().then(() => setVinculado(true)).catch(e => setError(e.message || 'No se pudo vincular este dispositivo con el servidor.'));
-  }, []);
-  async function activar() {
-    setError(''); setCargando(true);
+  function estela(haciaOn) {
+    const el = pista.current; if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.ligero) return;
+    const recorrido = el.clientWidth - 26 - 8;
+    for (let i = 0; i < 4; i++) {
+      const g = document.createElement('i'); g.className = 'gt-fantasma'; el.appendChild(g);
+      const a = haciaOn ? 0 : recorrido, b = haciaOn ? recorrido : 0, f = (i + 1) / 5;
+      g.animate([{ transform: `translateX(${a}px)`, opacity: .55 - i * .1 }, { transform: `translateX(${a + (b - a) * (f + .25)}px)`, opacity: 0 }], { duration: 380 + i * 70, delay: i * 35, easing: 'ease-out', fill: 'backwards' }).onfinish = () => g.remove();
+    }
+  }
+  async function cambiar() {
+    if (cargando) return;
+    setError('');
+    if (activo) { estela(false); setActivo(false); await SD.desactivarPush(); return; }
+    setCargando(true);
     try {
-      const permiso = permisoActivo() ? 'granted' : await SD.permisoAvisos();
-      setActivo(permiso === 'granted');
-      if (permiso === 'granted') { await SD.registrarPush(); setVinculado(true); }
-      else setError(permiso === 'denied'
-        ? 'Las notificaciones están bloqueadas. Puedes permitirlas desde los ajustes de este sitio en tu navegador.'
-        : 'No se activaron las notificaciones. Inténtalo de nuevo.');
-    } catch (e) {
-      setActivo(permisoActivo());
-      setError(e.message || 'No se pudieron activar las notificaciones.');
-    } finally { setCargando(false); }
+      const permiso = await SD.permisoAvisos();
+      if (permiso === 'granted') { estela(true); setActivo(true); await SD.registrarPush(); }
+      else setError(permiso === 'denied' ? 'Las notificaciones están bloqueadas. Permítelas desde los ajustes de este sitio en tu navegador.' : 'No se activaron las notificaciones. Inténtalo de nuevo.');
+    } catch (e) { setError(e.message || 'No se pudieron activar las notificaciones.'); }
+    finally { setCargando(false); }
   }
   return <>
-    {activo && <p className="sub" role="status">{vinculado ? 'Las notificaciones están permitidas. Este dispositivo quedó vinculado para recibirlas con la app cerrada.' : 'Las notificaciones están permitidas; falta confirmar la conexión con el servidor.'}</p>}
-    {(!activo || error) && <button className="btn sec" onClick={activar} disabled={cargando}>{cargando ? 'Conectando...' : activo ? 'Reintentar conexión' : 'Permitir notificaciones'}</button>}
+    <button type="button" role="switch" aria-checked={activo} className={'gt-fila' + (activo ? ' on' : '')} onClick={cambiar} disabled={cargando}>
+      <span className="gt-texto"><b>Notificaciones</b><small>{cargando ? 'Conectando…' : activo ? 'Activadas en este dispositivo' : 'Desactivadas'}</small></span>
+      <span className="gt-pista" ref={pista}><i className="gt-perilla" /></span>
+    </button>
     {error && <p className="msg" role="status">{error}</p>}
   </>;
 }
@@ -186,16 +189,39 @@ function TarjetaSeccionAsistencia({ icono, titulo, resumen, acento, onClick }) {
   </button>;
 }
 
+const DIA_CORTO = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], MES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const etiquetaDia = f => { const [a, m, d] = f.split('-').map(Number); return `${DIA_CORTO[new Date(a, m - 1, d).getDay()]} ${d} ${MES_CORTO[m - 1]}`; };
 function AccesosEscuela({ curp }) {
   const [registros] = useCached(`accesos_${curp}`, `/api/accesos?curp=${encodeURIComponent(curp)}`);
+  const [periodo, setPeriodo] = useState('semana'), [estado, setEstado] = useState('todos'), [abierto, setAbierto] = useState({});
   const hoy = fechaHoraMexico().fecha;
-  const deHoy = (registros || []).filter(x => x.fecha === hoy);
-  const recientes = (registros || []).filter(x => x.fecha !== hoy);
-  const lista = eventos => eventos.map(x => <li key={x.uid}><span>{x.fecha} · {x.hora}</span><span>{x.tipo === 'entrada' ? 'Entrada' : 'Salida'}</span></li>);
+  const dias = useMemo(() => {
+    const por = new Map();
+    for (const x of registros || []) { if (!por.has(x.fecha)) por.set(x.fecha, []); por.get(x.fecha).push(x); }
+    return [...por.entries()].map(([fecha, ev]) => {
+      ev.sort((a, b) => a.hora.localeCompare(b.hora));
+      const entrada = ev.find(x => x.tipo === 'entrada'), salida = [...ev].reverse().find(x => x.tipo === 'salida');
+      const tarde = !!entrada && entrada.hora > '07:10';
+      return { fecha, ev, entrada, salida, tarde, estado: !salida ? 'sin-salida' : tarde ? 'retardo' : 'completo' };
+    }).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  }, [registros]);
+  const [a, m, d] = hoy.split('-').map(Number), limite = periodo === 'semana' ? new Date(a, m - 1, d - 6) : periodo === 'mes' ? new Date(a, m - 1, 1) : null;
+  const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  const visibles = dias.filter(x => (!limite || x.fecha >= iso(limite)) && (estado === 'todos' || (estado === 'retardo' ? x.tarde : x.estado === 'sin-salida' && x.fecha !== hoy)));
+  const Chip = ({ valor, actual, set, children }) => <button type="button" className={'chip-filtro' + (actual === valor ? ' on' : '')} aria-pressed={actual === valor} onClick={() => set(valor)}>{children}</button>;
+  const tag = x => x.estado === 'completo' ? ['ok', 'Completo'] : x.tarde ? ['warn', 'Retardo'] : x.fecha === hoy ? ['', 'En la escuela'] : ['err', 'Sin salida'];
   return <Card title="Registro de entradas y salidas">
+    <div className="chips-filtro" role="group" aria-label="Periodo"><Chip valor="semana" actual={periodo} set={setPeriodo}>Esta semana</Chip><Chip valor="mes" actual={periodo} set={setPeriodo}>Este mes</Chip><Chip valor="todo" actual={periodo} set={setPeriodo}>Todo</Chip></div>
+    <div className="chips-filtro" role="group" aria-label="Estado"><Chip valor="todos" actual={estado} set={setEstado}>Todos</Chip><Chip valor="retardo" actual={estado} set={setEstado}>Con retardo</Chip><Chip valor="sin-salida" actual={estado} set={setEstado}>Sin salida</Chip></div>
     {registros === null ? <p className="vacio">Cargando registros…</p> : <>
-      <p className="sub">Hoy</p><ul className="l">{lista(deHoy)}{!deHoy.length && <li className="vacio">Sin entradas o salidas registradas hoy.</li>}</ul>
-      <p className="sub">Días recientes</p><ul className="l">{lista(recientes)}{!recientes.length && <li className="vacio">Sin registros anteriores recientes.</li>}</ul>
+      {visibles.map(x => { const [clase, texto] = tag(x), abre = abierto[x.fecha] ?? x.fecha === hoy; return (
+        <div key={x.fecha} className={'dia-acceso' + (abre ? ' abre' : '')}>
+          <button type="button" className="dia-acceso__cab" aria-expanded={abre} onClick={() => setAbierto({ ...abierto, [x.fecha]: !abre })}>
+            <span><b>{x.fecha === hoy ? 'Hoy · ' : ''}{etiquetaDia(x.fecha)}</b><small>{x.entrada ? `Entró ${x.entrada.hora}` : 'Sin entrada'} · {x.salida ? `Salió ${x.salida.hora}` : 'Sin salida'}</small></span>
+            <span className={'tag ' + clase}>{texto}</span></button>
+          {abre && <ul className="l">{x.ev.map(e => <li key={e.uid}><span>{e.tipo === 'entrada' ? 'Entrada' : 'Salida'}</span><span>{e.hora}</span></li>)}</ul>}
+        </div>); })}
+      {!visibles.length && <p className="vacio">No hay registros con estos filtros.</p>}
     </>}
   </Card>;
 }
@@ -307,10 +333,39 @@ export function CalifVer() {
   </>);
 }
 
+/* Reduce la foto de la firma a un JPG ligero (máx. ~120 KB) antes de enviarla. */
+function comprimirFirma(archivo) {
+  return new Promise((ok, mal) => {
+    const url = URL.createObjectURL(archivo), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const esc = Math.min(1, 800 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * esc); c.height = Math.round(img.height * esc);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      let q = .8, d = c.toDataURL('image/jpeg', q);
+      while (d.length > 120000 && q > .3) d = c.toDataURL('image/jpeg', q -= .1);
+      d.length > 140000 ? mal(new Error('La imagen es demasiado pesada. Toma la foto más cerca de la firma.')) : ok(d);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); mal(new Error('No se pudo leer la imagen. Usa una foto JPG o PNG.')); };
+    img.src = url;
+  });
+}
+function FirmaPermiso({ id }) {
+  const [src, setSrc] = useState(''), [abierto, setAbierto] = useState(false), [error, setError] = useState('');
+  const ver = async () => {
+    if (abierto) return setAbierto(false);
+    setError('');
+    try { if (!src) setSrc((await SD.api(`/api/permisos/${id}/firma`)).firma || ''); setAbierto(true); }
+    catch (e) { setError(e.message || 'No se pudo cargar la firma.'); }
+  };
+  return <div className="firma-permiso"><button type="button" className="mini" style={{ marginLeft: 0 }} onClick={ver}>{abierto ? 'Ocultar firma' : 'Ver firma del tutor'}</button>
+    {abierto && src && <img src={src} alt="Firma del tutor" className="firma-img" />}{error && <p className="msg" role="status">{error}</p>}</div>;
+}
+
 export function Permisos() {
   const rol = SD.session().rol, al = useAlumno(), [lista, cargar] = useCached('permisos', '/api/permisos'), [b, ban] = useBanner();
-  const [f, setF] = useState({ desde: hoyISO(), hasta: hoyISO(), motivo: '' });
-  const enviar = async e => { e.preventDefault(); try { await post('/api/permisos', { curp: al.curp, ...f }); setF({ ...f, motivo: '' }); ban('ok', 'Solicitud enviada', 'Servicios Escolares la revisará.'); cargar(); } catch (er) { ban('err', 'No se pudo enviar', msgErr(er)); } };
+  const [f, setF] = useState({ desde: hoyISO(), hasta: hoyISO(), motivo: '' }), [firma, setFirma] = useState('');
+  const enviar = async e => { e.preventDefault(); if (!firma) return ban('err', 'Falta la firma', 'Anexa una foto de tu firma para enviar la solicitud.'); try { await post('/api/permisos', { curp: al.curp, ...f, firma }); setF({ ...f, motivo: '' }); setFirma(''); ban('ok', 'Solicitud enviada', 'Servicios Escolares la revisará.'); cargar(); } catch (er) { ban('err', 'No se pudo enviar', msgErr(er)); } };
   const resolver = async (id, accion) => { if (!confirm(`¿${accion === 'aprobar' ? 'Aprobar' : 'Rechazar'} este permiso?`)) return; try { await post(`/api/permisos/${id}/resolver`, { accion }); ban('ok', accion === 'aprobar' ? 'Permiso aprobado' : 'Permiso rechazado', 'Se avisó al tutor.'); cargar(); } catch (er) { ban('err', 'No se pudo', msgErr(er)); } };
   const sub = { admin: 'Solicitudes de los tutores. Tú decides si se aprueban.', docente: 'Permisos aprobados para los alumnos de tus grupos.', tutor: 'Pide un permiso: Servicios Escolares lo revisará y se te avisará.', alumno: 'Tus permisos (solo consulta).' }[rol];
   return (<>
@@ -319,10 +374,14 @@ export function Permisos() {
       <div className="fila2"><div><label>Desde</label><input type="date" value={f.desde} onChange={e => setF({ ...f, desde: e.target.value })} required /></div>
         <div><label>Hasta</label><input type="date" value={f.hasta} onChange={e => setF({ ...f, hasta: e.target.value })} required /></div></div>
       <label>Motivo</label><input value={f.motivo} onChange={e => setF({ ...f, motivo: e.target.value })} placeholder="Ej. cita médica" maxLength="200" required />
+      <label>Firma del tutor (foto)</label>
+      <input type="file" accept="image/*" onChange={async e => { const a = e.target.files?.[0]; if (!a) return; try { setFirma(await comprimirFirma(a)); } catch (er) { setFirma(''); ban('err', 'Firma', er.message); } }} />
+      {firma && <img src={firma} alt="Vista previa de la firma" className="firma-img" />}
       <button className="btn" type="submit">ENVIAR SOLICITUD</button></form></Card> : <Sin />)}
     {(lista || []).map(p => (
       <Card key={p.id}><b>{p.alumno}</b><span className={'tag ' + (p.estado === 'aprobado' ? 'ok' : p.estado === 'rechazado' ? 'err' : '')}>{p.estado}</span>
         <p className="sub" style={{ margin: '4px 0 6px' }}>Del {fmtF(p.desde)} al {fmtF(p.hasta)} · {p.motivo}</p>
+        {p.tieneFirma && (rol === 'admin' || rol === 'tutor') && <FirmaPermiso id={p.id} />}
         {rol === 'admin' && p.estado === 'pendiente' && <><button className="mini" style={{ marginLeft: 0 }} onClick={() => resolver(p.id, 'aprobar')}>Aprobar</button><button className="mini rojo" onClick={() => resolver(p.id, 'rechazar')}>Rechazar</button></>}</Card>))}
     {lista && !lista.length && <Card><p className="vacio">No hay permisos.</p></Card>}
   </>);
@@ -341,7 +400,7 @@ export function Avisos() {
   const marcarLeido = async id => { try { await post(`/api/anuncios/${encodeURIComponent(id)}/leido`); await cargar(); dispatchEvent(new Event('sd-avisos')); } catch (er) { ban('err', 'No se pudo actualizar el aviso', msgErr(er)); } };
   return (<>
     <Hero titulo="Notificaciones" sub={adm ? 'Los avisos que envíes aparecerán en la sección Notificaciones de cada persona.' : 'Mensajes y avisos de Servicios Escolares.'} /><Banner b={b} />
-    <Card title="Notificaciones en este dispositivo"><p className="sub">Permite las notificaciones para recibir avisos aunque la app esté cerrada.</p><BotonAvisos /></Card>
+    <Card title="Notificaciones en este dispositivo"><p className="sub">Activa el interruptor para recibir avisos aunque la app esté cerrada.</p><BotonAvisos /></Card>
     {!adm && (avisosPersonales || []).map(a => <Card key={a.id} title={a.tipo === 'password' ? 'Restablecimiento de contraseña' : a.tipo === 'calif' ? 'Calificación subida' : 'Aviso escolar'}><p>{a.texto}</p><p className="sub">{a.fecha}</p></Card>)}
     {adm && <>
       <button className="btn" type="button" aria-haspopup="dialog" onClick={() => { setErrorFormulario(''); setFormAbierto(true); }}>ENVIAR AVISO</button>

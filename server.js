@@ -10,7 +10,7 @@ const express = require('express');
 const { MongoClient } = require('mongodb');
 const { crearTicketOffline } = require('./offline-auth');
 const { areasCoincidentes, areasDuplicadas } = require('./admin-auth');
-const { tipoAccesoValido, esMismoAcceso, decidirAcceso, crearRegistroAcceso } = require('./acceso-escolar');
+const { tipoAccesoValido, esMismoAcceso, decidirAcceso, crearRegistroAcceso, ventanaAcceso } = require('./acceso-escolar');
 const { fechaHoraMexico, minutosDeHora, decidirRegistroAsistencia, validarAutorizacionCierre } = require('./client/src/asistencia-reglas');
 const { prepararFilas } = require('./horario-grupo-reglas');
 const { validarPeriodo, fechaValida, estadoPeriodo, eventosAutomaticosPeriodo } = require('./periodos-reglas');
@@ -492,10 +492,20 @@ app.get('/api/accesos', auth, h(async (req, res) => {
     if (u.rol === 'tutor' && !(await permitidas(u)).includes(curp)) return bad(res, 'Sin permiso', 403);
     if (u.rol === 'admin' && !['control', 'portero'].includes(u.adminArea)) return bad(res, 'Sin permiso', 403);
     if (!['alumno', 'tutor', 'admin'].includes(u.rol)) return bad(res, 'Sin permiso', 403);
-    const registros = await accesosEscuela.find({ curp }).sort({ creado: -1 }).limit(30).toArray();
+    const registros = await accesosEscuela.find({ curp }).sort({ creado: -1 }).limit(200).toArray();
     res.json(registros.map(({ _id, ...registro }) => registro));
 }));
 
+let cacheVentana = { hasta: 0, dia: null, bloques: [] };
+async function ventanaAccesoHoy(ahora = new Date()) {
+    const momento = fechaHoraMexico(ahora);
+    if (cacheVentana.hasta < Date.now() || cacheVentana.dia !== momento.dia) {
+        const bloques = momento.dia ? await horarios.find({ dia: momento.dia, tipo: 'clase' }).project({ area: 1, semestre: 1, grupo: 1, inicio: 1, fin: 1 }).toArray() : [];
+        cacheVentana = { hasta: Date.now() + 60e3, dia: momento.dia, bloques };
+    }
+    return { ...ventanaAcceso(cacheVentana.bloques, momento.minuto), hora: momento.hora };
+}
+app.get('/api/portero/ventana', auth, adminDe('portero', 'control'), h(async (_req, res) => res.json(await ventanaAccesoHoy())));
 app.post('/api/portero/escanear', auth, adminDe('portero', 'control'), h(async (req, res) => {
     const curp = s(req.body.curp).toUpperCase(), tipo = s(req.body.tipo), automatico = tipo === 'auto', uid = s(req.body.uid).toLowerCase();
     if (!RX.curp.test(curp)) return bad(res, 'Escanea un QR de alumno válido.');
@@ -511,6 +521,11 @@ app.post('/api/portero/escanear', auth, adminDe('portero', 'control'), h(async (
         return res.json({ ...respuesta, duplicada: true });
     }
 
+    if (req.u.adminArea === 'portero') {
+        const v = await ventanaAccesoHoy(), modo = automatico ? v.modo : tipo;
+        if (!modo || !v[modo]?.activa)
+            return bad(res, modo ? `Escanear ${modo} no está habilitado ahora. Entrada: ${v.entrada.abre} a ${v.entrada.cierra}. Salida: desde ${v.salida.abre}.` : `No hay escaneo habilitado ahora. Entrada: ${v.entrada.abre} a ${v.entrada.cierra}. Salida: desde ${v.salida.abre}.`, 409);
+    }
     const ahora = new Date(), fecha = fechaHoraMexico(ahora).fecha;
     let bloqueoAdquirido = false;
     try {
@@ -1806,20 +1821,28 @@ app.post('/api/permisos', auth, h(async (req, res) => {
     const desde = s(req.body.desde), hasta = s(req.body.hasta), motivo = s(req.body.motivo).slice(0, 200);
     if (!fechaValida(desde) || !fechaValida(hasta) || hasta < desde || !motivo) return bad(res, 'Revisa las fechas y escribe el motivo');
     if ((new Date(hasta) - new Date(desde)) / 864e5 > 30) return bad(res, 'El permiso no puede durar más de 30 días');
+    const firma = s(req.body.firma);
+    if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(firma) || firma.length > 150000) return bad(res, 'Anexa una foto de tu firma (imagen JPG, PNG o WebP de tamaño razonable).');
     const id = crypto.randomBytes(5).toString('hex').toUpperCase();
-    await permisos.insertOne({ _id: id, curp: al.curp, alumno: al.nombre, area: al.area, semestre: al.semestre, grupo: al.grupo, tutor: req.u.id, desde, hasta, motivo, estado: 'pendiente', creado: new Date() });
+    await permisos.insertOne({ _id: id, curp: al.curp, alumno: al.nombre, area: al.area, semestre: al.semestre, grupo: al.grupo, tutor: req.u.id, desde, hasta, motivo, firma, tieneFirma: true, estado: 'pendiente', creado: new Date() });
     await notificarAlumno(al.curp, `permiso:${id}:solicitado`, 'Solicitud de permiso', `Tu tutor solicitó un permiso para ${al.nombre}, del ${desde} al ${hasta}. Consulta la sección Permisos.`, '/#/permisos', false);
     res.status(201).json({ ok: true, id });
 }));
 app.get('/api/permisos', auth, h(async (req, res) => {
     let l;
-    if (req.u.rol === 'tutor') l = await permisos.find({ tutor: req.u.id }).limit(200).toArray();
+    if (req.u.rol === 'tutor') l = await permisos.find({ tutor: req.u.id }, { projection: { firma: 0 } }).limit(200).toArray();
     else if (req.u.rol === 'docente') {
         const gs = new Set((await clases.find({ docente: req.u.id }).toArray()).map(claveG));
-        l = (await permisos.find({}).limit(1000).toArray()).filter(p => p.estado === 'aprobado' && gs.has(claveG(p)));
-    } else if (req.u.rol === 'admin') l = await permisos.find({}).limit(500).toArray();
-    else l = await permisos.find({ curp: req.u.id }).limit(200).toArray();
+        l = (await permisos.find({}, { projection: { firma: 0 } }).limit(1000).toArray()).filter(p => p.estado === 'aprobado' && gs.has(claveG(p)));
+    } else if (req.u.rol === 'admin') l = await permisos.find({}, { projection: { firma: 0 } }).limit(500).toArray();
+    else l = await permisos.find({ curp: req.u.id }, { projection: { firma: 0 } }).limit(200).toArray();
     res.json(l.sort((a, b) => new Date(b.creado) - new Date(a.creado)).slice(0, 100).map(({ _id, ...r }) => ({ id: _id, ...r })));
+}));
+app.get('/api/permisos/:id/firma', auth, h(async (req, res) => {
+    const p = await permisos.findOne({ _id: s(req.params.id) });
+    const puede = p && (req.u.rol === 'admin' && ['sara', 'control'].includes(req.u.adminArea) || req.u.rol === 'tutor' && p.tutor === req.u.id);
+    if (!puede) return bad(res, 'Firma no disponible', 404);
+    res.json({ firma: p.firma || null });
 }));
 app.post('/api/permisos/:id/resolver', auth, adminDe('sara', 'control'), h(async (req, res) => {
     const p = await permisos.findOne({ _id: s(req.params.id) });

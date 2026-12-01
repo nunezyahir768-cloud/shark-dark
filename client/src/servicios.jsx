@@ -542,6 +542,15 @@ export function Escaner() {
   const reintentos = useRef(new Map()), colaQR = useRef([]), procesandoCola = useRef(false), recientes = useRef(new Map());
   const sesion = SD.session() || {}, tieneAccesoEscolar = sesion.rol === 'admin' && ['portero', 'control'].includes(sesion.adminArea);
   const enLinea = online && !sesion.offline;
+  const [ventana, setVentana] = useState(null), modoRef = useRef(null);
+  const modo = ventana?.modo || null; modoRef.current = modo;
+  useEffect(() => {
+    if (!tieneAccesoEscolar) return;
+    let vivo = true;
+    const cargar = () => { if (navigator.onLine) SD.api('/api/portero/ventana').then(v => vivo && setVentana(v)).catch(() => {}); };
+    cargar(); const i = setInterval(cargar, 30000);
+    return () => { vivo = false; clearInterval(i); };
+  }, [tieneAccesoEscolar]);
   useEffect(() => {
     const revisar = () => { setOnline(navigator.onLine); if (navigator.onLine) procesarColaQR(); };
     addEventListener('online', revisar); addEventListener('offline', revisar);
@@ -558,30 +567,11 @@ export function Escaner() {
       x.alumno ? (setR(x), ban('ok', 'Alumno encontrado', x.alumno.nombre)) : (setR(null), ban('err', 'No encontrado'));
     } catch (e) { setR(null); ban('err', 'No se pudo consultar al alumno', msgErr(e)); }
   };
-  const registrarAcceso = async tipo => {
-    if (!tieneAccesoEscolar || !r?.alumno) return;
-    if (!navigator.onLine || SD.session()?.offline) return ban('err', 'Sin conexión', 'No se registró el acceso. Vuelve a conectarte y reintenta.');
-    const alumnoCurp = r.alumno.curp, clave = `${alumnoCurp}:${tipo}`;
-    const uid = reintentos.current.get(clave) || crypto.randomUUID();
-    reintentos.current.set(clave, uid);
-    setRegistrando(tipo);
-    try {
-      const evento = await SD.api('/api/portero/escanear', { method: 'POST', body: { curp: alumnoCurp, tipo, uid } });
-      reintentos.current.delete(clave);
-      setR(actual => actual?.alumno?.curp === alumnoCurp ? { ...actual, accesos: [evento, ...(actual.accesos || []).filter(x => x.uid !== evento.uid)].slice(0, 20) } : actual);
-      const grupo = [evento.semestre, evento.area, evento.grupo].filter(Boolean).join(' ');
-      ban('ok', `${tipo === 'entrada' ? 'ENTRADA' : 'SALIDA'} registrada · ${evento.hora}`, `${evento.alumno} · ${grupo}${evento.duplicada ? ' · ya estaba registrada' : ''}`);
-    } catch (e) {
-      if (e.status === 409) ban('warn', 'Espera para registrar el siguiente evento', msgErr(e));
-      else ban('err', 'No se pudo registrar el acceso', msgErr(e));
-    }
-    finally { setRegistrando(''); }
-  };
-  const registrarQRAutomatico = async ({ curp: alumnoCurp, uid }) => {
+  const registrarQRAutomatico = async ({ curp: alumnoCurp, uid, tipo }) => {
     setCurp(alumnoCurp); setRegistrando(alumnoCurp);
     try {
-      const evento = await SD.api('/api/portero/escanear', { method: 'POST', body: { curp: alumnoCurp, tipo: 'auto', uid } });
-      reintentos.current.delete(`${alumnoCurp}:auto`);
+      const evento = await SD.api('/api/portero/escanear', { method: 'POST', body: { curp: alumnoCurp, tipo, uid } });
+      reintentos.current.delete(`${alumnoCurp}:${tipo}`);
       recientes.current.set(alumnoCurp, Date.now() + (evento.tipo === 'entrada' ? 30 : 10) * 60e3);
       setR({ automatico: true, alumno: { curp: alumnoCurp, nombre: evento.alumno, area: evento.area, semestre: evento.semestre, grupo: evento.grupo }, accesos: [evento] });
       const grupo = [evento.semestre, evento.area, evento.grupo].filter(Boolean).join(' ');
@@ -620,24 +610,30 @@ export function Escaner() {
     const alumnoCurp = String(valor || '').trim().toUpperCase();
     if (!/^[A-Z0-9]{18}$/.test(alumnoCurp)) return ban('err', 'QR no válido', 'El código no contiene una CURP de alumno.');
     if (!enLinea) return ban('err', 'Sin conexión', 'No se registró el acceso. Conéctate y vuelve a escanear el QR.');
+    const tipo = modoRef.current;
+    if (!tipo) return ban('warn', 'Escaneo no habilitado', ventana ? `Entrada: ${ventana.entrada.abre} a ${ventana.entrada.cierra}. Salida: desde ${ventana.salida.abre}.` : 'Consultando horario…');
     if ((recientes.current.get(alumnoCurp) || 0) > Date.now()) return;
     recientes.current.set(alumnoCurp, Date.now() + 30 * 60e3);
-    const clave = `${alumnoCurp}:auto`, uid = reintentos.current.get(clave) || crypto.randomUUID();
+    const clave = `${alumnoCurp}:${tipo}`, uid = reintentos.current.get(clave) || crypto.randomUUID();
     reintentos.current.set(clave, uid);
-    colaQR.current.push({ curp: alumnoCurp, uid });
+    colaQR.current.push({ curp: alumnoCurp, uid, tipo });
     setColaPendiente(colaQR.current.length + (procesandoCola.current ? 1 : 0));
     procesarColaQR();
   };
   return (<>
-    <Hero titulo={tieneAccesoEscolar ? 'Entrada y salida escolar' : 'Escáner'} sub={tieneAccesoEscolar ? 'Escanea el QR: el sistema registra automáticamente entrada o salida.' : 'Escanea el QR de un alumno, o escribe su CURP, para ver su ficha.'} /><Banner b={b} />
+    <Hero titulo={tieneAccesoEscolar ? 'Entrada y salida escolar' : 'Escáner'} sub={tieneAccesoEscolar ? 'Escanea el QR del alumno: se registra al instante.' : 'Escanea el QR de un alumno, o escribe su CURP, para ver su ficha.'} /><Banner b={b} />
     {tieneAccesoEscolar && !enLinea && <p className="msg" role="alert">Sin conexión: los accesos no se guardan sin validación del servidor.</p>}
-    <Card><Camara disabled={tieneAccesoEscolar && !enLinea} onTexto={tieneAccesoEscolar ? encolarQR : ver} onError={m => ban('err', 'Cámara', m)} />
+    {tieneAccesoEscolar && <Card><div className="modos-acceso" role="tablist" aria-label="Tipo de escaneo">
+      {[['entrada', 'Escanear entrada'], ['salida', 'Escanear salida']].map(([k, nombre]) => { const w = ventana?.[k], activo = modo === k; return (
+        <button key={k} type="button" role="tab" aria-selected={activo} disabled={!activo} className={'modo-acceso' + (activo ? ' on' : '')}><b>{nombre}</b><small>{!w ? 'Consultando…' : activo ? (k === 'entrada' ? `Abierto hasta ${w.cierra}` : `Abierto desde ${w.abre}`) : (k === 'entrada' && modo === 'salida' ? 'Cerrado por hoy' : `Abre a las ${w.abre}`)}</small></button>); })}
+    </div>{ventana && !modo && <p className="sub" role="status" style={{ margin: '10px 0 0' }}>Fuera de horario. La entrada abre a las {ventana.entrada.abre}.</p>}</Card>}
+    <Card><Camara disabled={tieneAccesoEscolar && (!enLinea || !modo)} onTexto={tieneAccesoEscolar ? encolarQR : ver} onError={m => ban('err', 'Cámara', m)} />
       <p className="sub" style={{ margin: '8px 0 0' }}>{tieneAccesoEscolar ? 'Mantén el lector abierto y muestra los QR uno tras otro; las lecturas se procesan en fila.' : 'Después de cada lectura, apunta al siguiente código.'}</p>
       {tieneAccesoEscolar && colaPendiente > 0 && <p className="sub" role="status">Guardando accesos… {colaPendiente} {colaPendiente === 1 ? 'lectura' : 'lecturas'} en proceso o en fila.</p>}
-      <div className="fila2" style={{ marginTop: 12 }}><input value={curp} maxLength="18" placeholder="CURP" disabled={tieneAccesoEscolar && !!registrando} onChange={e => setCurp(e.target.value.toUpperCase())} style={{ marginTop: 0 }} /><button className="btn" style={{ flex: 'none', width: 80, margin: 0 }} disabled={tieneAccesoEscolar && (!enLinea || !!registrando)} onClick={() => ver(curp)}>OK</button></div></Card>
+      <div className="fila2" style={{ marginTop: 12 }}><input value={curp} maxLength="18" placeholder="CURP" onChange={e => setCurp(e.target.value.toUpperCase())} style={{ marginTop: 0 }} /><button className="btn" style={{ flex: 'none', width: 80, margin: 0 }} disabled={tieneAccesoEscolar && (!enLinea || !modo)} onClick={() => tieneAccesoEscolar ? encolarQR(curp) : ver(curp)}>OK</button></div></Card>
     {r && <><Card title="Ficha"><dl><dt>Nombre</dt><dd>{r.alumno.nombre}</dd><dt>CURP</dt><dd>{r.alumno.curp}</dd><dt>Grupo</dt><dd>{r.alumno.semestre} {r.alumno.area} {r.alumno.grupo}</dd></dl></Card>
       {tieneAccesoEscolar
-        ? <>{r.automatico ? <Card title="Acceso registrado"><p className="sub">El servidor asignó la hora oficial y notificó a los tutores vinculados.</p></Card> : <Card title="Registrar acceso"><p className="sub">Al consultar una CURP manualmente, elige el evento. El servidor asigna la hora y notifica a los tutores.</p><div className="fila2"><button className="btn" type="button" disabled={!enLinea || !!registrando} onClick={() => registrarAcceso('entrada')}>{registrando === 'entrada' ? 'REGISTRANDO…' : 'REGISTRAR ENTRADA'}</button><button className="btn sec" type="button" disabled={!enLinea || !!registrando} onClick={() => registrarAcceso('salida')}>{registrando === 'salida' ? 'REGISTRANDO…' : 'REGISTRAR SALIDA'}</button></div></Card>}
+        ? <><Card title="Acceso registrado"><p className="sub">El servidor asignó la hora oficial y notificó al alumno y a sus tutores vinculados.</p></Card>
           <Card title="Entradas y salidas recientes"><ul className="l">{(r.accesos || []).map(a => <li key={a.uid}><span>{a.fecha} · {a.hora}</span><span>{a.tipo === 'entrada' ? 'Entrada' : 'Salida'}</span></li>)}{!r.accesos?.length && <li className="vacio">Sin registros de acceso.</li>}</ul></Card></>
         : <Card title="Historial"><ul className="l">{r.asistencias.slice(0, 20).map(a => <li key={a.uid}><span>{a.fecha} · {a.hora}</span><span>{a.estado === 'falta' ? 'falta · ' : ''}{a.materia}</span></li>)}{!r.asistencias.length && <li className="vacio">Sin registros</li>}</ul></Card>}
       </>}

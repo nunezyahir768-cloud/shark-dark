@@ -74,3 +74,17 @@ test('después de una salida permite regresar con una nueva entrada tras la espe
   assert.deepEqual(decidirAcceso(ultimo, ahora, 'entrada'), { estado: 'registrar', tipo: 'entrada' });
   assert.deepEqual(decidirAcceso(ultimo, ahora, 'salida'), { estado: 'tipo-incorrecto', esperado: 'entrada' });
 });
+
+test('ventanaAcceso: entrada 2 h antes, salida 1 h antes del primer grupo en salir', () => {
+  const { ventanaAcceso } = require('../acceso-escolar');
+  const bloques = [
+    { area: 'A', semestre: '1', grupo: 'A', inicio: '07:00', fin: '09:30' }, { area: 'A', semestre: '1', grupo: 'A', inicio: '10:00', fin: '14:10' },
+    { area: 'B', semestre: '3', grupo: 'B', inicio: '07:50', fin: '12:30' }
+  ];
+  let v = ventanaAcceso(bloques, 5 * 60);
+  assert.equal(v.entrada.abre, '05:00'); assert.equal(v.entrada.activa, true); assert.equal(v.salida.activa, false);
+  v = ventanaAcceso(bloques, 4 * 60 + 59); assert.equal(v.modo, null);
+  v = ventanaAcceso(bloques, 11 * 60 + 29); assert.equal(v.modo, 'entrada'); assert.equal(v.entrada.cierra, '11:30');
+  v = ventanaAcceso(bloques, 11 * 60 + 30); assert.equal(v.modo, 'salida');
+  v = ventanaAcceso([], 6 * 60); assert.equal(v.porDefecto, true); assert.equal(v.modo, 'entrada');
+});
