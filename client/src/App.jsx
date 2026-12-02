@@ -182,7 +182,7 @@ function Shell({ ses, estilo }) {
             <div className="pie">
               <div className="quien"><b>{ses.nombre}</b><small>{ROL[rol]}</small></div>
               <a href="#/cuenta">Mi cuenta</a>
-              <button className="salir" onClick={() => { if (confirm('¿Quieres cerrar sesión?')) SD.logout(); }}>Salir</button>
+              <a href="#/salir" className="pie-salir" onClick={e => { e.preventDefault(); if (confirm('¿Seguro que quieres salir de tu cuenta?')) SD.logout(); }}>Salir</a>
             </div>
           </aside>
           <div className={'velo' + (abre ? ' abre' : '')} onClick={() => setAbre(false)} />

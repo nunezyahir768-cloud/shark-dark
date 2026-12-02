@@ -94,3 +94,11 @@ Restaura `Login.jsx`, `Logo.jsx` y `main.jsx` desde git (`git checkout -- client
 - Alumno: "Mi horario escolar" muestra solo el horario por día (Lunes a Domingo). Docente/tutor conservan sus vistas.
 - Animaciones de entrada escalonada, transición al cambiar de día y efecto al presionar; se desactivan en modo ligero y con "reducir movimiento".
 - sw.js: sharkdark-v73.
+
+## Login corto, fondo, Salir, asistencia docente y responsive
+- Login: el paso de CURP muestra solo el campo y CONTINUAR; se quitó el texto descriptivo (se conservan Acceso de Control Escolar y Descargar acceso directo).
+- Fondo con imagen (claro/oscuro, vertical/horizontal) en toda la app.
+- "Salir" ahora es una fila más del menú y pide confirmación.
+- Asistencia docente: tarjeta "Clase en curso" que toma automáticamente la materia y el grupo según el horario; botones Escanear y Revisar.
+- Responsive: ya no hay marco de teléfono en pantallas grandes. Tablet (861-1099px) con menú deslizable a ancho completo; escritorio (1100px+) con menú lateral fijo y contenido amplio.
+- sw.js: sharkdark-v74.

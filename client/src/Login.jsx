@@ -158,17 +158,12 @@ export default function Login({ onOk, onInstall, installMessage }) {
 
         {vista === 'curp' && <>
           <Cabecera />
-          <h2 className="pc-h2">Identifícate</h2>
-          <p className="sub">Escribe tu CURP para encontrar tu cuenta.</p>
           <form onSubmit={continuar}>
-            <label htmlFor="u">CURP</label>
-            <input id="u" value={u} onChange={e => setU(e.target.value.toUpperCase())} placeholder="Tu CURP (18 caracteres)" maxLength="18" autoComplete="username" required />
+            <input id="u" aria-label="CURP" value={u} onChange={e => setU(e.target.value.toUpperCase())} placeholder="Tu CURP (18 caracteres)" maxLength="18" autoComplete="username" required />
             <BotonLiquido type="submit" estado={estadoAccion} texto="CONTINUAR" textoCarga="BUSCANDO…" textoListo="Cuenta encontrada" disabled={ocupado} />
             <p className="msg" role="alert">{msg}</p>
-            <p className="pc-nota" role="status">{estadoRed}</p>
           </form>
           <div className="pc-enlaces">
-            <p className="pc-nota" style={{ margin: 0 }}>La cuenta debe estar dada de alta por Servicios Escolares. En el primer acceso, crea una contraseña con tu CURP.</p>
             <a className="pc-enlace" href="/control-escolar">Acceso de Control Escolar</a>
             <button className="pc-enlace suave" type="button" onClick={onInstall}>Descargar acceso directo</button>
             {installMessage && <p className="pc-nota" role="status" style={{ margin: 0 }}>{installMessage}</p>}

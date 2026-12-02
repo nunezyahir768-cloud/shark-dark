@@ -113,11 +113,19 @@ export function AsistenciaDocente() {
   const asistieron = grupoRevision.filter(a => ['asistio', 'retardo'].includes(reg(a, claseRevision)?.estado)).length;
   const pendientesRevisar = (pendientes || []).length;
   return <>
-    <Hero titulo="Asistencia" sub="Escaneo continuo por horario y revisión de tus grupos por materia." /><Banner b={b} />
-    <div className="secciones-vista asistencia-menu">
-      <button className="seccion-vista" type="button" aria-haspopup="dialog" onClick={() => setPanel('escanear')}><span className="seccion-vista__icono"><svg className="seccion-vista__svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4M4 12h16" /></svg></span><span className="seccion-vista__texto"><b>Escanear QR de clase</b><span>{claseEscaneo ? nombre(claseEscaneo) : 'Se activa cinco minutos antes según tu horario'}</span></span><span className="seccion-vista__flecha">›</span></button>
-      <button className="seccion-vista dorado" type="button" aria-haspopup="dialog" onClick={() => setPanel('revisar')}><span className="seccion-vista__icono"><svg className="seccion-vista__svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 5h16M4 12h16M4 19h10M7 3v4m10-4v4m-10 3v4m10-4v4" /></svg></span><span className="seccion-vista__texto"><b>Revisar asistencias</b><span>{lc.length} materias asignadas · {pendientesRevisar} pendientes de revisión</span></span><span className="seccion-vista__flecha">›</span></button>
-    </div>
+    <Hero titulo="Asistencia" sub="Se habilita automáticamente según tu horario." /><Banner b={b} />
+    <section className={'clase-ahora' + (claseEscaneo ? ' activa' : '')} aria-live="polite">
+      <span className="clase-ahora__etiqueta">{claseEscaneo ? 'Clase en curso' : 'Sin clase activa'}</span>
+      {claseEscaneo ? <>
+        <h2>{claseEscaneo.materia}</h2>
+        <p>{claseEscaneo.semestre} · {claseEscaneo.area} · Grupo {claseEscaneo.grupo}</p>
+        <p className="clase-ahora__hora">{horario.actual.inicio}–{horario.actual.fin} · {grupoEscaneo.filter(a => ['asistio', 'retardo'].includes(reg(a, claseEscaneo, instante.fecha)?.estado)).length} de {grupoEscaneo.length} presentes</p>
+      </> : <p>{!periodo?.configurado ? 'El calendario escolar no está configurado.' : !periodoPermiteAsistencia ? periodo.estado?.mensaje : claseSiguiente ? `Próxima: ${nombre(claseSiguiente)} · ${horario.siguiente.inicio}. Se habilita sola cinco minutos antes.` : 'No tienes más clases programadas por hoy.'}</p>}
+      <div className="clase-ahora__acciones">
+        <button className="btn" type="button" disabled={!claseEscaneo} onClick={() => setPanel('escanear')}>Escanear asistencia</button>
+        <button className="btn sec" type="button" onClick={() => setPanel('revisar')}>Revisar asistencias{pendientesRevisar ? ` · ${pendientesRevisar}` : ''}</button>
+      </div>
+    </section>
     <PanelEmergente abierto={panel === 'escanear'} titulo="Escanear asistencia" onCerrar={() => setPanel('')}>
       <Banner b={b} />
       <Card title="Clase del horario">

@@ -307,3 +307,51 @@ html:not([data-ligero]) .horario-lista{animation:sd-aparece .25s ease both}
 html:not([data-ligero]) .btn,html:not([data-ligero]) .seccion-vista,html:not([data-ligero]) .dias-selector button{transition:transform .15s ease,background-color .2s ease,border-color .2s ease,opacity .2s ease}
 html:not([data-ligero]) .btn:active,html:not([data-ligero]) .seccion-vista:active,html:not([data-ligero]) .dias-selector button:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){.hero,.card,.seccion-vista,.clase-horario,.horario-lista{animation:none!important}}
+
+/* ===== Cambios: salir, fondo, clase en curso, responsive ===== */
+.pie>a.pie-salir{color:var(--muted);background:none;border:0;font-weight:400}
+.pie>a.pie-salir:hover{color:var(--text)}
+.salir{display:none}
+html[data-estilo="holo"] body:has(.app)::before{background:linear-gradient(180deg,rgba(7,4,10,.72),rgba(7,4,10,.9)),url('/img/acceso/panel-oscuro-v.webp') center/cover no-repeat}
+@media(orientation:landscape){html[data-estilo="holo"] body:has(.app)::before{background:linear-gradient(180deg,rgba(7,4,10,.72),rgba(7,4,10,.9)),url('/img/acceso/panel-oscuro.webp') center/cover no-repeat}}
+html[data-estilo="holo"][data-tema="claro"] body:has(.app)::before{background:linear-gradient(180deg,rgba(238,240,246,.82),rgba(233,236,243,.94)),url('/img/acceso/panel-claro-v.webp') center/cover no-repeat}
+@media(orientation:landscape){html[data-estilo="holo"][data-tema="claro"] body:has(.app)::before{background:linear-gradient(180deg,rgba(238,240,246,.82),rgba(233,236,243,.94)),url('/img/acceso/panel-claro.webp') center/cover no-repeat}}
+.clase-ahora{padding:20px 4px;border-bottom:1px solid var(--linea);margin-bottom:16px}
+.clase-ahora__etiqueta{display:inline-block;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.clase-ahora.activa .clase-ahora__etiqueta::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2ecc71;margin-right:8px;animation:sd-pulso 1.8s ease-in-out infinite}
+.clase-ahora h2{margin:6px 0 2px;font-size:1.5rem;font-weight:600}
+.clase-ahora p{margin:2px 0;opacity:.8}
+.clase-ahora__hora{font-weight:600;opacity:1!important}
+.clase-ahora__acciones{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.clase-ahora__acciones .btn{flex:1 1 180px;margin:0}
+@keyframes sd-pulso{50%{opacity:.35;transform:scale(.8)}}
+
+/* Responsive: móvil < 600, tablet 600-1023, escritorio >= 1024 */
+.contenido{width:100%}
+@media(min-width:600px){.contenido{padding-left:clamp(16px,3vw,28px);padding-right:clamp(16px,3vw,28px)}.secciones-vista{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1024px){.contenido>main,.contenido>div:not(.top){max-width:1100px;margin-inline:auto}.secciones-vista{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding-inline:clamp(18px,2vw,28px)}}
+@media(min-width:1440px){.contenido>main,.contenido>div:not(.top){max-width:1280px}}
+@media(max-width:599px){.secciones-vista{grid-template-columns:minmax(0,1fr)}.clase-ahora__acciones .btn{flex-basis:100%}.tabla{overflow-x:auto;-webkit-overflow-scrolling:touch}}
+@media(hover:none){.seccion-vista:hover .seccion-vista__flecha{transform:none}}
+.tabla{max-width:100%;overflow-x:auto}
+img,video,canvas{max-width:100%}
+
+/* Responsive Design: tablet y escritorio (reemplaza el marco de teléfono de 430px) */
+@media(min-width:861px){
+  html #root{width:100%;max-width:none;border-inline:0;box-shadow:none;background:transparent}
+  html .side{left:0}
+  html .velo.abre{inset:0;width:auto;transform:none}
+  html .estado{right:16px}
+  html main{width:min(100%,920px)}
+}
+@media(min-width:1100px){
+  html .app{display:flex;align-items:flex-start;min-height:100vh}
+  html .side{position:sticky;top:0;transform:none;box-shadow:none;flex:0 0 260px;width:260px;z-index:20}
+  html .side-close,html .velo,html .velo.abre{display:none}
+  html .top-primary>button[aria-label="Abrir menú"]{display:none}
+  html .contenido{flex:1 1 auto;min-width:0}
+  html .top{position:sticky;top:0}
+  html main{width:min(100%,1100px);padding-inline:clamp(24px,3vw,48px)}
+  html .app.tutorial-activo .side{position:fixed}
+}
+@media(min-width:1500px){html main{width:min(100%,1280px)}}
