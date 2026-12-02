@@ -83,3 +83,14 @@ Restaura `Login.jsx`, `Logo.jsx` y `main.jsx` desde git (`git checkout -- client
 
 ## Sin pantallas de bienvenida
 - Se quitaron las pantallas "TIBURONES" y "Control Escolar" con el botón CONTINUAR: ahora se abre directo la identificación con CURP (y la contraseña en /control-escolar).
+
+## Campos sin línea, búsqueda por CURP y grupos
+- Campos de formulario (CURP, contraseña y demás): sin línea; ahora llevan un relleno que contrasta con el fondo (claro y oscuro). Al enfocarlos aparece un aro rojo suave.
+- Listas de cuentas (alumnos, tutores, docentes): la búsqueda pide solo la CURP y se quitó "Estado de cuenta".
+- Grupos: en Cuentas (alumnos) y en Calificaciones, el grupo se elige después de Área y Semestre y se muestra como "Grupo A", sin la lista larga de todos los grupos mezclados.
+
+## Diseño minimalista, horario por día y animaciones
+- Tarjetas de menú sin insignias de icono ni barra de color: filas limpias con separador. Se quitó el icono junto al título de página.
+- Alumno: "Mi horario escolar" muestra solo el horario por día (Lunes a Domingo). Docente/tutor conservan sus vistas.
+- Animaciones de entrada escalonada, transición al cambiar de día y efecto al presionar; se desactivan en modo ligero y con "reducir movimiento".
+- sw.js: sharkdark-v73.

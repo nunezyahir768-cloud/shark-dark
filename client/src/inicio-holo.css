@@ -241,12 +241,13 @@ html[data-estilo="holo"][data-tema="claro"] .top{background:rgba(255,255,255,.88
 .gt-fila.on .gt-perilla{transform:translateX(24px)}
 .gt-fantasma{pointer-events:none;background:rgba(255,255,255,.8);box-shadow:none}
 
-/* Campos de formulario bien visibles (borde marcado en claro y oscuro) */
-html[data-estilo="holo"][data-tema="claro"] input:not([type=checkbox]):not([type=radio]):not([type=range]),
-html[data-estilo="holo"][data-tema="claro"] select,html[data-estilo="holo"][data-tema="claro"] textarea{background:#fff;border:1.5px solid #3b3f4a;box-shadow:inset 0 1px 2px rgba(0,0,0,.06)}
-html[data-estilo="holo"][data-tema="oscuro"] input:not([type=checkbox]):not([type=radio]):not([type=range]),
-html[data-estilo="holo"][data-tema="oscuro"] select,html[data-estilo="holo"][data-tema="oscuro"] textarea{border:1.5px solid rgba(255,255,255,.45)}
-html[data-estilo="holo"] input:not([type=checkbox]):not([type=radio]):focus,html[data-estilo="holo"] select:focus,html[data-estilo="holo"] textarea:focus{border-color:var(--h-rojo);box-shadow:0 0 0 3px rgba(238,29,48,.25)}
+/* Campos de formulario: sin línea, con relleno que contrasta con el fondo */
+html[data-estilo="holo"][data-tema="claro"] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),
+html[data-estilo="holo"][data-tema="claro"] select,html[data-estilo="holo"][data-tema="claro"] textarea{background:#e6e3ee;border:2px solid transparent;box-shadow:none;color:#14151c}
+html[data-estilo="holo"][data-tema="oscuro"] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),
+html[data-estilo="holo"][data-tema="oscuro"] select,html[data-estilo="holo"][data-tema="oscuro"] textarea{background:rgba(255,255,255,.14);border:2px solid transparent;box-shadow:none}
+html[data-estilo="holo"][data-tema="claro"] input::placeholder,html[data-estilo="holo"][data-tema="claro"] textarea::placeholder{color:#6b6e7b}
+html[data-estilo="holo"] input:not([type=checkbox]):not([type=radio]):focus,html[data-estilo="holo"] select:focus,html[data-estilo="holo"] textarea:focus{border-color:var(--h-rojo);box-shadow:0 0 0 3px rgba(238,29,48,.22)}
 
 /* Firma en permisos */
 .firma-img{display:block;max-width:100%;max-height:180px;margin:10px 0;border-radius:12px;border:1.5px solid rgba(127,127,160,.5);background:#fff;object-fit:contain}
@@ -280,3 +281,29 @@ html[data-estilo="holo"] input:not([type=checkbox]):not([type=radio]):focus,html
 .cal-leyenda{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px;font-size:13px}
 .cal-leyenda i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:8px;vertical-align:-1px}
 .cal-punto-libre{background:#fff;border:1.5px solid #888}.cal-punto-hoy{background:#ee1d30}
+
+/* ===== Minimalista formal + animaciones ===== */
+.seccion-vista{background:transparent!important;box-shadow:none!important;border:0!important;border-bottom:1px solid var(--linea)!important;border-radius:0!important;padding:16px 4px!important;gap:12px}
+.seccion-vista::before,.seccion-vista::after{display:none!important}
+.seccion-vista__icono{display:none!important}
+.seccion-vista__texto b{font-weight:600;letter-spacing:.01em}
+.seccion-vista__texto span{opacity:.7;font-weight:400}
+.seccion-vista__flecha{opacity:.45;width:16px;height:16px;transition:transform .2s ease,opacity .2s ease}
+.seccion-vista:hover .seccion-vista__flecha{transform:translateX(3px);opacity:.9}
+.secciones-vista{gap:0 28px}
+.hero h1 .apartado-icon,.hero h1 svg{display:none!important}
+.clase-horario__icono{display:none!important}
+.horario-dia-vista .dias-selector button{border-radius:10px;font-weight:600;white-space:nowrap;min-width:auto;padding:10px 14px;flex:0 0 auto}
+.horario-dia-vista .clase-horario{border-radius:0;background:transparent;box-shadow:none;border:0;border-bottom:1px solid var(--linea)}
+
+@keyframes sd-entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes sd-aparece{from{opacity:0}to{opacity:1}}
+html:not([data-ligero]) .hero,html:not([data-ligero]) .card,html:not([data-ligero]) .seccion-vista,html:not([data-ligero]) .clase-horario{animation:sd-entra .45s cubic-bezier(.2,.8,.2,1) both}
+html:not([data-ligero]) .seccion-vista:nth-child(2),html:not([data-ligero]) .clase-horario:nth-child(2){animation-delay:.06s}
+html:not([data-ligero]) .seccion-vista:nth-child(3),html:not([data-ligero]) .clase-horario:nth-child(3){animation-delay:.12s}
+html:not([data-ligero]) .seccion-vista:nth-child(4),html:not([data-ligero]) .clase-horario:nth-child(4){animation-delay:.18s}
+html:not([data-ligero]) .clase-horario:nth-child(n+5){animation-delay:.22s}
+html:not([data-ligero]) .horario-lista{animation:sd-aparece .25s ease both}
+html:not([data-ligero]) .btn,html:not([data-ligero]) .seccion-vista,html:not([data-ligero]) .dias-selector button{transition:transform .15s ease,background-color .2s ease,border-color .2s ease,opacity .2s ease}
+html:not([data-ligero]) .btn:active,html:not([data-ligero]) .seccion-vista:active,html:not([data-ligero]) .dias-selector button:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.hero,.card,.seccion-vista,.clase-horario,.horario-lista{animation:none!important}}

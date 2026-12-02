@@ -95,7 +95,7 @@ export function Cuentas() {
   };
   const l = u.filter(x => {
     const grupo = `${x.semestre}|${x.area}|${x.grupo}`;
-    return (!filtros.q || (x.nombre + ' ' + (x.curp || x.id)).toLowerCase().includes(filtros.q.toLowerCase()))
+    return (!filtros.q || String(x.curp || x.id).toLowerCase().includes(filtros.q.trim().toLowerCase()))
       && x.rol === rolAbierto
       && (rolAbierto !== 'alumno' || ((!filtros.area || filtros.area === 'todas' || x.area === filtros.area) && (!filtros.semestre || filtros.semestre === 'todos' || x.semestre === filtros.semestre)))
       && (filtros.grupo === 'todos' || grupo === filtros.grupo)
@@ -177,12 +177,11 @@ export function Cuentas() {
       <div className="cuentas-secciones">{[['alumno','Alumnos','Lista de alumnos registrada'],['tutor','Tutores','Lista de tutores registrada'],['docente','Docentes','Lista de docentes registrada']].map(([rol,titulo,desc]) => <button className="cuenta-seccion" key={rol} type="button" aria-haspopup="dialog" onClick={() => { setRolAbierto(rol); setFiltros(filtrosIniciales); }}><span className="cuenta-seccion-cab"><b>{titulo}</b><span className="tag">{u.filter(x => x.rol === rol).length} cuentas</span></span><span className="cuenta-seccion-pie">{desc}<span aria-hidden="true">⌄</span></span></button>)}</div>
     </Card>
     <PanelEmergente abierto={Boolean(rolAbierto)} titulo={`${{alumno:'Alumnos',tutor:'Tutores',docente:'Docentes'}[rolAbierto] || 'Cuentas'} · ${u.filter(x => x.rol === rolAbierto).length}`} onCerrar={() => setRolAbierto('')}>
-      <label htmlFor="cuentas-buscar">Buscar por nombre o CURP</label><input id="cuentas-buscar" value={filtros.q} onChange={e => setFiltros({ ...filtros, q: e.target.value })} placeholder="Escribe un nombre o CURP" />
+      <label htmlFor="cuentas-buscar">CURP</label><input id="cuentas-buscar" value={filtros.q} onChange={e => setFiltros({ ...filtros, q: e.target.value.toUpperCase() })} placeholder="Escribe la CURP" autoCapitalize="characters" maxLength={18} />
       {rolAbierto === 'alumno' && <>
-        <div className="fila2"><div><label htmlFor="cuentas-area">Área</label><select id="cuentas-area" value={filtros.area || 'todas'} onChange={e => setFiltros({ ...filtros, area: e.target.value })}><option value="todas">Todas las áreas</option>{AREAS.map(a => <option key={a}>{a}</option>)}</select></div><div><label htmlFor="cuentas-semestre">Semestre</label><select id="cuentas-semestre" value={filtros.semestre || 'todos'} onChange={e => setFiltros({ ...filtros, semestre: e.target.value })}><option value="todos">Todos</option>{SEMESTRES.map(s => <option key={s}>{s}</option>)}</select></div></div>
-        <label htmlFor="cuentas-grupo">Grupo</label><select id="cuentas-grupo" value={filtros.grupo} onChange={e => setFiltros({ ...filtros, grupo: e.target.value })}><option value="todos">Todos los grupos</option>{g.filter(k => (filtros.area === 'todas' || !filtros.area || k.area === filtros.area) && (filtros.semestre === 'todos' || !filtros.semestre || k.semestre === filtros.semestre)).map(k => <option key={k.id} value={`${k.semestre}|${k.area}|${k.grupo}`}>{nombreGrupo(k)}</option>)}</select>
+        <div className="fila2"><div><label htmlFor="cuentas-area">Área</label><select id="cuentas-area" value={filtros.area || 'todas'} onChange={e => setFiltros({ ...filtros, area: e.target.value, grupo: 'todos' })}><option value="todas">Todas las áreas</option>{AREAS.map(a => <option key={a}>{a}</option>)}</select></div><div><label htmlFor="cuentas-semestre">Semestre</label><select id="cuentas-semestre" value={filtros.semestre || 'todos'} onChange={e => setFiltros({ ...filtros, semestre: e.target.value, grupo: 'todos' })}><option value="todos">Todos</option>{SEMESTRES.map(s => <option key={s}>{s}</option>)}</select></div></div>
+        <label htmlFor="cuentas-grupo">Grupo</label><select id="cuentas-grupo" value={filtros.grupo} disabled={!(filtros.area && filtros.area !== 'todas' && filtros.semestre && filtros.semestre !== 'todos')} onChange={e => setFiltros({ ...filtros, grupo: e.target.value })}><option value="todos">{filtros.area && filtros.area !== 'todas' && filtros.semestre && filtros.semestre !== 'todos' ? 'Todos los grupos' : 'Elige área y semestre'}</option>{g.filter(k => filtros.area && filtros.area !== 'todas' && filtros.semestre && filtros.semestre !== 'todos' && k.area === filtros.area && k.semestre === filtros.semestre).map(k => <option key={k.id} value={`${k.semestre}|${k.area}|${k.grupo}`}>Grupo {k.grupo}</option>)}</select>
       </>}
-      <label htmlFor="cuentas-estado">Estado de cuenta</label><select id="cuentas-estado" value={filtros.estado} onChange={e => setFiltros({ ...filtros, estado: e.target.value })}><option value="todos">Todos</option><option value="primer-acceso">Primer acceso pendiente</option><option value="activa">Activa</option>{rolAbierto === 'alumno' && <option value="egresado">Egresado</option>}</select>
       <p className="sub">Se muestran hasta 100 resultados.</p>
       {l.map(x => (
       <Card key={x.rol + x.id}><b>{x.nombre}</b><span className="tag">{x.rol}</span><span className={'tag ' + (x.egresado ? 'ok' : x.debeCambiarPassword ? '' : 'ok')}>{x.egresado ? 'Egresado' : x.debeCambiarPassword ? 'Primer acceso pendiente' : 'Activa'}</span>
@@ -413,7 +412,7 @@ export function CalificacionesAdmin() {
   const { u, g, c } = useServicios(), [area, setArea] = useState(''), [semestre, setSemestre] = useState(''), [grupo, setGrupo] = useState(''), [parcial, setParcial] = useState('1');
   const [calificaciones, setCalificaciones] = useState([]), [error, setError] = useState('');
   useEffect(() => { SD.cached('admin_calificaciones', '/api/calificaciones').then(setCalificaciones).catch(e => setError(e.message || 'No se pudieron cargar las calificaciones.')); }, []);
-  const grupos = g.filter(x => (!area || x.area === area) && (!semestre || x.semestre === semestre));
+  const grupos = area && semestre ? g.filter(x => x.area === area && x.semestre === semestre) : [];
   const grupoActivo = grupos.find(x => x.id === grupo) || grupos[0] || null;
   const materias = grupoActivo ? c.filter(x => x.semestre === grupoActivo.semestre && x.area === grupoActivo.area && x.grupo === grupoActivo.grupo) : [];
   const alumnos = grupoActivo ? u.filter(x => x.rol === 'alumno' && x.semestre === grupoActivo.semestre && x.area === grupoActivo.area && x.grupo === grupoActivo.grupo).sort((a, b) => a.nombre.localeCompare(b.nombre)) : [];
@@ -423,7 +422,7 @@ export function CalificacionesAdmin() {
     {error && <p className="msg" role="alert">{error}</p>}
     <Card title="Filtros">
       <div className="fila2"><div><label htmlFor="cal-admin-area">Área</label><select id="cal-admin-area" value={area} onChange={e => { setArea(e.target.value); setGrupo(''); }}><option value="">Todas las áreas</option>{AREAS.map(a => <option key={a}>{a}</option>)}</select></div><div><label htmlFor="cal-admin-semestre">Semestre</label><select id="cal-admin-semestre" value={semestre} onChange={e => { setSemestre(e.target.value); setGrupo(''); }}><option value="">Todos los semestres</option>{SEMESTRES.map(s => <option key={s}>{s}</option>)}</select></div></div>
-      <label htmlFor="cal-admin-grupo">Grupo</label><select id="cal-admin-grupo" value={grupoActivo?.id || ''} onChange={e => setGrupo(e.target.value)}><option value="">Selecciona un grupo</option>{grupos.map(x => <option key={x.id} value={x.id}>{nombreGrupo(x)}</option>)}</select>
+      <label htmlFor="cal-admin-grupo">Grupo</label><select id="cal-admin-grupo" value={grupoActivo?.id || ''} disabled={!grupos.length} onChange={e => setGrupo(e.target.value)}><option value="">{area && semestre ? (grupos.length ? 'Selecciona un grupo' : 'No hay grupos aquí') : 'Elige área y semestre'}</option>{grupos.map(x => <option key={x.id} value={x.id}>Grupo {x.grupo}</option>)}</select>
       <label htmlFor="cal-admin-parcial">Parcial</label><select id="cal-admin-parcial" value={parcial} onChange={e => setParcial(e.target.value)}><option value="1">Primer parcial</option><option value="2">Segundo parcial</option><option value="3">Tercer parcial</option></select>
     </Card>
     {grupoActivo && <Card title={`${nombreGrupo(grupoActivo)} · Parcial ${parcial}`}>

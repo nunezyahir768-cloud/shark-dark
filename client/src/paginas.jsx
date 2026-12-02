@@ -266,16 +266,30 @@ function HorarioTabla({ bloques, rol, encabezado }) {
 export function Horario() {
   const rol = SD.session().rol, al = useAlumno(), [bl] = useCached('horario', '/api/horarios');
   const base = rol === 'docente' ? (bl || []) : delGrupo(bl, al), lista = conDescanso(base);
-  const dias = [1, 2, 3, 4, 5, 6].filter(d => d <= 5 || lista.some(b => b.dia === d));
+  const soloDia = rol === 'alumno';
+  const dias = soloDia ? [1, 2, 3, 4, 5, 6, 0] : [1, 2, 3, 4, 5, 6].filter(d => d <= 5 || lista.some(b => b.dia === d));
   const hoy = new Date().getDay(), [dia, setDia] = useState(dias.includes(hoy) ? hoy : 1), [modal, setModal] = useState('');
   if (rol !== 'docente' && !al) return <Sin />;
   const clases = lista.filter(b => b.dia === dia).sort((a, b) => a.inicio.localeCompare(b.inicio));
-  const abrevia = {1:'LUN',2:'MAR',3:'MIÉ',4:'JUE',5:'VIE',6:'SÁB'};
+  const abrevia = {1:'LUN',2:'MAR',3:'MIÉ',4:'JUE',5:'VIE',6:'SÁB',0:'DOM'};
+  const nombreDia = { 0: 'Domingo', 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado' };
   const encabezado = rol === 'docente' ? 'CBTIS 170 · Horario del docente' : `${al.semestre} · ${al.area} · Grupo ${al.grupo}`;
   const resumenDia = clases.length ? `${clases.length} actividades para ${DIAS[dia]}` : `Sin actividades registradas para ${DIAS[dia]}`;
   const totalClases = base.filter(b => b.tipo !== 'descanso').length;
   return (<>
     <Hero titulo="Mi horario escolar" sub={encabezado} />
+    {soloDia && <div className="horario-dia-vista">
+      <div className="dias-selector horario-dias" role="tablist">{dias.map(d => <button key={d} type="button" role="tab" className={dia === d ? 'activo' : ''} aria-selected={dia === d} onClick={() => setDia(d)}>{nombreDia[d]}</button>)}</div>
+      <div className="horario-lista" key={dia}>
+        {!base.length && <p className="vacio">Servicios Escolares aún no captura el horario.</p>}
+        {clases.map(b => <div key={b.id} className={'clase-horario' + (b.tipo === 'descanso' ? ' descanso' : '')}>
+          <div className="clase-horario__contenido"><div className="materia">{b.materia}</div><div className="detalle">{b.tipo === 'descanso' ? 'Tiempo de descanso' : `Docente: ${b.docenteNombre || 'Por configurar'}`}</div></div>
+          <div className="hora">{hh(b.inicio)}–{hh(b.fin)}</div>
+        </div>)}
+        {base.length > 0 && !clases.length && <p className="vacio">Sin clases este día.</p>}
+      </div>
+    </div>}
+    {!soloDia && <>
     <div className="secciones-vista horario-secciones" aria-label="Secciones del horario">
       <TarjetaSeccionAsistencia icono="calendario" titulo="Horario por día" resumen={resumenDia} acento="rojo" onClick={() => setModal('dia')} />
       <TarjetaSeccionAsistencia icono="tabla" titulo="Horario completo" resumen={totalClases ? `${totalClases} clases registradas en la semana` : 'Sin clases registradas todavía'} acento="dorado" onClick={() => setModal('tabla')} />
@@ -294,6 +308,7 @@ export function Horario() {
     <PanelEmergente abierto={modal === 'tabla'} titulo="Horario completo" onCerrar={() => setModal('')}>
       <HorarioTabla bloques={base} rol={rol} encabezado={encabezado} />
     </PanelEmergente>
+    </>}
   </>);
 }
 
