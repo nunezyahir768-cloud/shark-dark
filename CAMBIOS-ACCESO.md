@@ -146,3 +146,4 @@ Restaura `Login.jsx`, `Logo.jsx` y `main.jsx` desde git (`git checkout -- client
 ## Escáner de Prefectura: un solo botón y un registro por día
 - El escáner tiene un botón "Escanear" que abre y cierra la cámara; ya no hay pestañas de entrada/salida. El servidor decide solo (modo automático): entrada, salida normal o salida anticipada por clases canceladas.
 - Un alumno solo puede tener una entrada y una salida por día: después de la salida, cualquier lectura responde "Ya salió"; una segunda entrada responde "Ya asistió". En automático, sin entrada registrada y con la entrada ya cerrada, se avisa para reportarlo. sw.js v88.
+- Menú lateral: fondo opaco (sin transparencia) y cada opción en cuadro con borde; sw.js v89.

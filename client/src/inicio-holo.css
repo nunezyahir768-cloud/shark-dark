@@ -467,3 +467,14 @@ html[data-tema="claro"] .side nav a.on .menu-icon{color:#b3001a}
 .clase-horario.cancelada{opacity:.6}
 .clase-horario.cancelada .materia{text-decoration:line-through}
 .clase-horario.cancelada .materia .tag{text-decoration:none;display:inline-block}
+
+/* Menú lateral: opaco y con cada opción en cuadro */
+html[data-tema="oscuro"] .side,html[data-estilo="holo"][data-tema="oscuro"] .side{background:linear-gradient(160deg,#5c0712 0%,#2c030a 52%,#0d0205 100%)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;opacity:1!important}
+html[data-tema="claro"] .side,html[data-estilo="holo"][data-tema="claro"] .side{background:linear-gradient(160deg,#fbd9dd 0%,#fff1f2 45%,#ffffff 100%)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;opacity:1!important}
+html .side nav a{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);border-radius:12px;margin:0 0 8px;padding:12px 14px;min-height:48px}
+html[data-tema="claro"] .side nav a{border-color:rgba(214,0,15,.25);background:#fff}
+html .side nav a:hover{border-color:#ee1d30}
+html .side nav a.on{border:1px solid #ee1d30!important;border-left-width:4px!important;background:linear-gradient(105deg,rgba(238,29,48,.55),rgba(163,0,15,.35))!important;color:#fff!important}
+html[data-tema="claro"] .side nav a.on{color:#7a000d!important;background:linear-gradient(105deg,rgba(238,29,48,.22),rgba(238,29,48,.08))!important}
+.nav-grupo{border-bottom:0;padding:0;margin:0 0 4px}
+.nav-grupo+.nav-grupo{margin-top:14px;padding-top:14px;border-top:1px solid rgba(238,29,48,.35)}
