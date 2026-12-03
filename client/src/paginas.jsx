@@ -207,7 +207,7 @@ function AccesosEscuela({ curp, nombre }) {
 
 function HorarioTabla({ bloques, rol, encabezado }) {
   const clases = bloques.filter(b => b.tipo !== 'descanso');
-  const dias = [1, 2, 3, 4, 5, 6].filter(d => d <= 5 || clases.some(b => b.dia === d));
+  const dias = [1, 2, 3, 4, 5];
   const mapa = new Map();
   clases.forEach(b => {
     const grupo = [b.semestre, b.area, b.grupo && `Grupo ${b.grupo}`].filter(Boolean).join(' · ');
@@ -243,12 +243,14 @@ function HorarioTabla({ bloques, rol, encabezado }) {
 }
 
 export function Horario() {
-  const rol = SD.session().rol, al = useAlumno(), [bl] = useCached('horario', '/api/horarios');
+  const rol = SD.session().rol, al = useAlumno(), [bl] = useCached('horario', '/api/horarios'), [canc] = useCached('cancelaciones', '/api/cancelaciones');
   const base = rol === 'docente' ? (bl || []) : delGrupo(bl, al), lista = conDescanso(base);
   const soloDia = rol === 'alumno';
-  const dias = soloDia ? [1, 2, 3, 4, 5, 6, 0] : [1, 2, 3, 4, 5, 6].filter(d => d <= 5 || lista.some(b => b.dia === d));
+  const dias = [1, 2, 3, 4, 5];
   const hoy = new Date().getDay(), [dia, setDia] = useState(dias.includes(hoy) ? hoy : 1), [modal, setModal] = useState('');
   if (rol !== 'docente' && !al) return <Sin />;
+  const fechaDia = (() => { const d = new Date(); d.setDate(d.getDate() + ((dia - d.getDay() + 7) % 7)); return d.toLocaleDateString('sv-SE'); })();
+  const cancelada = b => b.tipo !== 'descanso' && (canc || []).some(c => c.fecha === fechaDia && c.area === (b.area || al?.area) && c.semestre === (b.semestre || al?.semestre) && String(c.grupo) === String(b.grupo || al?.grupo) && (c.tipo === 'cancelar' || b.inicio >= c.desde));
   const clases = lista.filter(b => b.dia === dia).sort((a, b) => a.inicio.localeCompare(b.inicio));
   const abrevia = {1:'LUN',2:'MAR',3:'MIÉ',4:'JUE',5:'VIE',6:'SÁB',0:'DOM'};
   const nombreDia = { 0: 'Domingo', 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado' };
@@ -261,8 +263,8 @@ export function Horario() {
       <div className="dias-selector horario-dias" role="tablist">{dias.map(d => <button key={d} type="button" role="tab" className={dia === d ? 'activo' : ''} aria-selected={dia === d} onClick={() => setDia(d)}>{nombreDia[d]}</button>)}</div>
       <div className="horario-lista" key={dia}>
         {!base.length && <p className="vacio">Servicios Escolares aún no captura el horario.</p>}
-        {clases.map(b => <div key={b.id} className={'clase-horario' + (b.tipo === 'descanso' ? ' descanso' : '')}>
-          <div className="clase-horario__contenido"><div className="materia">{b.materia}</div><div className="detalle">{b.tipo === 'descanso' ? 'Tiempo de descanso' : `Docente: ${b.docenteNombre || 'Por configurar'}`}</div></div>
+        {clases.map(b => <div key={b.id} className={'clase-horario' + (b.tipo === 'descanso' ? ' descanso' : '') + (cancelada(b) ? ' cancelada' : '')}>
+          <div className="clase-horario__contenido"><div className="materia">{b.materia}{cancelada(b) && <span className="tag err" style={{ marginLeft: 8 }}>Cancelada</span>}</div><div className="detalle">{b.tipo === 'descanso' ? 'Tiempo de descanso' : `Docente: ${b.docenteNombre || 'Por configurar'}`}</div></div>
           <div className="hora">{hh(b.inicio)}–{hh(b.fin)}</div>
         </div>)}
         {base.length > 0 && !clases.length && <p className="vacio">Sin clases este día.</p>}
@@ -277,9 +279,9 @@ export function Horario() {
       <p className="sub horario-encabezado">{encabezado}</p>
       <div className="dias-selector horario-dias">{dias.map(d => <button key={d} type="button" className={dia === d ? 'activo' : ''} aria-pressed={dia === d} onClick={() => setDia(d)}>{abrevia[d]}</button>)}</div>
       {!base.length && <p className="vacio">Servicios Escolares aún no captura el horario.</p>}
-      {clases.map(b => <div key={b.id} className={'clase-horario' + (b.tipo === 'descanso' ? ' descanso' : '')}>
+      {clases.map(b => <div key={b.id} className={'clase-horario' + (b.tipo === 'descanso' ? ' descanso' : '') + (cancelada(b) ? ' cancelada' : '')}>
         <span className="clase-horario__icono"><IconoSeccionAsistencia nombre={b.tipo === 'descanso' ? 'reloj' : 'libro'} /></span>
-        <div className="clase-horario__contenido"><div className="materia">{b.materia}</div><div className="detalle">{b.tipo === 'descanso' ? 'Tiempo de descanso' : rol === 'docente' ? `${b.semestre || ''} ${b.area || ''} ${b.grupo || ''}` : `Docente: ${b.docenteNombre || 'Por configurar'}`}</div>{b.tipo !== 'descanso' && <div className="detalle">Salón: {b.salon || 'Por asignar'}</div>}</div>
+        <div className="clase-horario__contenido"><div className="materia">{b.materia}{cancelada(b) && <span className="tag err" style={{ marginLeft: 8 }}>Cancelada</span>}</div><div className="detalle">{b.tipo === 'descanso' ? 'Tiempo de descanso' : rol === 'docente' ? `${b.semestre || ''} ${b.area || ''} ${b.grupo || ''}` : `Docente: ${b.docenteNombre || 'Por configurar'}`}</div>{b.tipo !== 'descanso' && <div className="detalle">Salón: {b.salon || 'Por asignar'}</div>}</div>
         <div className="hora">{hh(b.inicio)}–{hh(b.fin)}</div>
       </div>)}
       {base.length && !clases.length && <p className="vacio">No hay clases registradas para este día.</p>}
@@ -411,8 +413,35 @@ function ListaAvisos({ items, adm, abierto, abrir, borrar }) {
 }
 const hoyMx = () => new Date().toLocaleDateString('es-MX', { timeZone: 'America/Mexico_City' });
 const esHoy = f => { const ts = typeof f === 'number' ? f : tsAviso(f); return !!ts && dMx(ts) === hoyMx(); };
+function CancelarClases({ abierto, onCerrar, ban }) {
+  const [grupos] = useCached('admin_grupos', '/api/grupos'), [lista, recargar] = useCached('cancelaciones', '/api/cancelaciones');
+  const [f, setF] = useState({ area: '', semestre: '', grupo: '', fecha: hoyISO(), tipo: 'cancelar', desde: '12:00', motivo: '' }), [err, setErr] = useState(''), [env, setEnv] = useState(false);
+  const areas = [...new Set((grupos || []).map(g => g.area))].sort();
+  const sems = [...new Set((grupos || []).filter(g => g.area === f.area).map(g => g.semestre))].sort();
+  const grs = [...new Set((grupos || []).filter(g => g.area === f.area && g.semestre === f.semestre).map(g => g.grupo))].sort();
+  const enviar = async e => {
+    e.preventDefault(); setErr(''); setEnv(true);
+    try { const r = await post('/api/admin/cancelaciones', f); setF({ ...f, motivo: '' }); recargar(); ban('ok', f.tipo === 'cancelar' ? 'Clases canceladas' : 'Clases terminadas', `Se avisó a ${r.avisados} alumnos y sus tutores.`); onCerrar(); }
+    catch (er) { setErr(msgErr(er)); } finally { setEnv(false); }
+  };
+  const quitar = async id => { if (!confirm('¿Quitar esta cancelación?')) return; try { await post(`/api/admin/cancelaciones/${id}/borrar`); recargar(); } catch (er) { setErr(msgErr(er)); } };
+  return <PanelEmergente abierto={abierto} titulo="Cancelar o terminar clases" onCerrar={onCerrar}>
+    <form onSubmit={enviar}>
+      <label>Acción<select value={f.tipo} onChange={e => setF({ ...f, tipo: e.target.value })}><option value="cancelar">Cancelar todas las clases del día</option><option value="terminar">Terminar clases desde una hora</option></select></label>
+      <label>Carrera<select value={f.area} onChange={e => setF({ ...f, area: e.target.value, semestre: '', grupo: '' })} required><option value="">Selecciona</option>{areas.map(a => <option key={a}>{a}</option>)}</select></label>
+      <label>Semestre<select value={f.semestre} onChange={e => setF({ ...f, semestre: e.target.value, grupo: '' })} required disabled={!f.area}><option value="">Selecciona</option>{sems.map(a => <option key={a}>{a}</option>)}</select></label>
+      <label>Grupo<select value={f.grupo} onChange={e => setF({ ...f, grupo: e.target.value })} required disabled={!f.semestre}><option value="">Selecciona</option>{grs.map(a => <option key={a} value={a}>Grupo {a}</option>)}</select></label>
+      <div className="fila2"><label>Fecha<input type="date" value={f.fecha} min={hoyISO()} onChange={e => setF({ ...f, fecha: e.target.value })} required /></label>
+        {f.tipo === 'terminar' && <label>Terminan a las<input type="time" value={f.desde} onChange={e => setF({ ...f, desde: e.target.value })} required /></label>}</div>
+      <label>Motivo<input value={f.motivo} maxLength="120" onChange={e => setF({ ...f, motivo: e.target.value })} placeholder="Junta, falta de docente, etc." required /></label>
+      {err && <p className="msg" role="alert">{err}</p>}
+      <button className="btn" type="submit" disabled={env}>{env ? 'AVISANDO…' : f.tipo === 'cancelar' ? 'CANCELAR Y AVISAR' : 'TERMINAR Y AVISAR'}</button>
+    </form>
+    {(lista || []).length > 0 && <><h3 className="avisos-grupo">Programadas</h3><ul className="l">{lista.map(c => <li key={c.id}><span><b>{c.semestre} · {c.area} · {c.grupo}</b><br /><small>{c.fecha} · {c.tipo === 'cancelar' ? 'Cancelado' : `Termina ${c.desde}`} · {c.motivo}</small></span><button type="button" className="mini rojo" onClick={() => quitar(c.id)}>Quitar</button></li>)}</ul></>}
+  </PanelEmergente>;
+}
 export function Avisos() {
-  const [pestana, setPestana] = useState('hoy');
+  const [pestana, setPestana] = useState('hoy'), [cancelarAbierto, setCancelarAbierto] = useState(false);
   const adm = SD.session().rol === 'admin', [lista, cargar] = useCached('anuncios', '/api/anuncios'), [avisosPersonales] = useCached('avisos-personales', '/api/avisos'), [b, ban] = useBanner();
   const [f, setF] = useState({ destino: 'todos', titulo: '', mensaje: '' }), [formAbierto, setFormAbierto] = useState(false), [errorFormulario, setErrorFormulario] = useState('');
   const esSara = adm && localStorage.getItem('sd_admin_area') === 'sara';
@@ -452,6 +481,7 @@ export function Avisos() {
           <button className="btn" type="submit">ENVIAR AVISO</button>
         </form>
       </PanelEmergente>
+      {esSara && <><button className="btn sec" type="button" aria-haspopup="dialog" onClick={() => setCancelarAbierto(true)}>CANCELAR O TERMINAR CLASES DE UN GRUPO</button><CancelarClases abierto={cancelarAbierto} onCerrar={() => setCancelarAbierto(false)} ban={ban} /></>}
       {esSara && <PanelEmergente abierto={suspensionAbierta} titulo="Programar días sin clases" onCerrar={() => setSuspensionAbierta(false)}>
         <form onSubmit={programarSuspension}>
           <p className="sub">Puedes programar un día o un periodo corto. La asistencia quedará bloqueada en esas fechas y se enviará una notificación a la comunidad escolar.</p>

@@ -378,7 +378,6 @@ html[data-estilo="holo"] .btn{box-shadow:none}
 
 /* ===== Orden general ===== */
 .avisos-lista{display:block}
-.avisos-grupo{margin:18px 4px 4px;font-size:.75rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .aviso-fila{border-bottom:1px solid var(--linea)}
 .aviso-fila__cab{display:flex;align-items:center;gap:12px;width:100%;padding:13px 4px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .aviso-punto{flex:none;width:8px;height:8px;border-radius:50%;background:transparent}
@@ -396,7 +395,6 @@ html[data-estilo="holo"] .btn{box-shadow:none}
 
 main>*+*{margin-top:14px}
 html .card{padding:16px 18px;border-radius:14px;box-shadow:none;margin-bottom:0}
-html .card h2,html .card h3{font-size:.8125rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
 html .card h2::before,html .card h3::before{display:none!important}
 html .card h2 .apartado-icon,html .card h2 svg{display:none}
 html .tag{font-size:.6875rem;padding:2px 8px;border-radius:6px}
@@ -421,13 +419,9 @@ main .btn:not(.sec)~.btn:not(.sec){background:transparent;color:var(--text);bord
 form .btn{width:100%}
 
 /* Escala tipográfica */
-.hero h1{font-size:1.5rem;font-weight:600}
-main{font-size:1rem}
-.sub,small,.card small{font-size:.8125rem}
 .vacio{color:var(--muted);font-size:.875rem;text-align:left;padding:8px 2px}
 
 /* Formularios */
-label{display:block;margin:12px 0 6px;font-size:.8125rem;font-weight:600;color:var(--muted)}
 input,select,textarea{min-height:46px}
 
 /* Colores con significado */
@@ -451,4 +445,25 @@ input,select,textarea{min-height:46px}
 .secciones-vista{gap:12px}
 .seccion-vista{border:1px solid var(--linea)!important;border-radius:14px!important;padding:18px 18px!important;background:var(--card)!important;min-height:64px;align-items:center}
 .seccion-vista:hover{border-color:var(--rojo)!important}
-.seccion-vista__texto b{font-size:1rem}
+
+/* Menú lateral: letra normal y rojo como antes */
+.nav-grupo__t{display:none}
+html[data-estilo="holo"][data-tema="oscuro"] .side,html[data-tema="oscuro"] .side{background:linear-gradient(160deg,rgba(214,0,15,.42),rgba(70,0,8,.6) 50%,rgba(12,3,6,.96))!important;border-color:rgba(255,74,92,.35)!important}
+html[data-estilo="holo"][data-tema="claro"] .side,html[data-tema="claro"] .side{background:linear-gradient(160deg,rgba(214,0,15,.16),rgba(255,255,255,.96) 62%)!important;border-color:rgba(214,0,15,.28)!important}
+html .side nav a.on{background:linear-gradient(105deg,rgba(214,0,15,.38),rgba(214,0,15,.08))!important;border-left-color:#ee1d30!important;color:var(--text)!important}
+html .side nav a.on .menu-icon{color:#ff4a5c}
+html[data-tema="claro"] .side nav a.on .menu-icon{color:#b3001a}
+.nav-grupo{border-bottom-color:rgba(214,0,15,.28)}
+
+.avisos-grupo{margin:18px 4px 4px;font-size:.8125rem;color:var(--muted)}
+.nav-grupo{padding-top:4px}
+
+/* Pestañas de notificaciones: rojo con personalidad */
+.pestanas-avisos{display:flex;gap:8px}
+.pestanas-avisos .chip-filtro{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:11px 8px;border-radius:12px;border:1px solid rgba(238,29,48,.45);background:rgba(238,29,48,.06);color:var(--text);font-weight:600;transition:background .2s,transform .15s,box-shadow .2s}
+.pestanas-avisos .chip-filtro:active{transform:scale(.97)}
+.pestanas-avisos .chip-filtro.on{background:linear-gradient(135deg,#ee1d30,#a3000f);border-color:#ee1d30;color:#fff;box-shadow:0 6px 16px rgba(214,0,15,.35)}
+.chips-filtro .chip-filtro.on{background:linear-gradient(135deg,#ee1d30,#a3000f);border-color:#ee1d30;color:#fff}
+.clase-horario.cancelada{opacity:.6}
+.clase-horario.cancelada .materia{text-decoration:line-through}
+.clase-horario.cancelada .materia .tag{text-decoration:none;display:inline-block}

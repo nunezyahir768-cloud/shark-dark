@@ -122,3 +122,27 @@ Restaura `Login.jsx`, `Logo.jsx` y `main.jsx` desde git (`git checkout -- client
 - Tablas en celular como bloques con etiqueta; escala tipográfica y estados vacíos uniformes; colores de etiquetas: verde correcto, ámbar retardo, rojo falta/error. sw.js v78.
 
 - Tarjetas de menú (Asistencia, Horario, etc.): cuadro con borde fino y esquinas redondeadas; sw.js v79.
+- Menú lateral: títulos de grupo en letra normal y fondo/selección rojos como antes; sw.js v80.
+- Menú: sin títulos de grupo (solo separadores); tipografía de títulos, etiquetas y textos restaurada a la anterior; sw.js v81.
+- Pestañas de Notificaciones y filtros: activo en rojo degradado, inactivos con borde rojo suave, texto centrado; sw.js v82.
+- Horarios: solo Lunes a Viernes (sin sábado ni domingo) para alumno, tutor y docente; sw.js v83.
+
+## Cancelar o terminar clases por grupo (solo Lic. Sara)
+- Notificaciones (Lic. Sara): botón "Cancelar o terminar clases de un grupo". Elige carrera, semestre y grupo, fecha, acción (cancelar todo el día o terminar desde una hora) y motivo. Avisa por notificación a alumnos y tutores del grupo; se pueden quitar las programadas.
+- Servidor: colección `cancelaciones`, rutas POST /api/admin/cancelaciones, GET /api/cancelaciones, POST /api/admin/cancelaciones/:id/borrar; el registro de asistencia se rechaza (403) para clases canceladas.
+- Horario: la clase aparece tachada con la etiqueta "Cancelada" ese día; en asistencia del docente la clase cancelada no se habilita. sw.js v84.
+
+## Portal administrativo y nuevos nombres
+- "Control Escolar" como entrada es ahora "Portal administrativo" (pantalla de acceso, botón, contraseña y tipo de cuenta). Control Escolar se conserva como una cuenta administradora.
+- Nombres: Lic. Sara → Servicios Escolares; Lic./Ing. Gabriela → Servicios Docentes; Portero → Prefectura (menú, encabezado, registros y mensajes). Los identificadores internos y variables de entorno no cambian. sw.js v85.
+
+## Orden de salida al cancelar clases
+- Al cancelar o terminar clases de un grupo, Prefectura puede escanear la salida de los alumnos de ese grupo desde ese momento, aunque la ventana normal de salida aún no abra. Los alumnos de otros grupos siguen con su horario normal (el servidor rechaza su salida anticipada). sw.js v86.
+
+## Salida por clases canceladas: filtro y cierre automático
+- La salida habilitada por cancelación se cierra sola cuando todos los alumnos del grupo que entraron ya registraron su salida (vuelve a regir el horario normal).
+- Si la entrada sigue abierta, el escáner mantiene entrada y salida activas (modo automático). Filtro por alumno: grupo con clases canceladas que ya salió → "Ya salió"; alumno de otro grupo que ya entró → "Ya asistió". sw.js v87.
+
+## Escáner de Prefectura: un solo botón y un registro por día
+- El escáner tiene un botón "Escanear" que abre y cierra la cámara; ya no hay pestañas de entrada/salida. El servidor decide solo (modo automático): entrada, salida normal o salida anticipada por clases canceladas.
+- Un alumno solo puede tener una entrada y una salida por día: después de la salida, cualquier lectura responde "Ya salió"; una segunda entrada responde "Ya asistió". En automático, sin entrada registrada y con la entrada ya cerrada, se avisa para reportarlo. sw.js v88.

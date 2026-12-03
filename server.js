@@ -114,7 +114,7 @@ const adminDe = (...areas) => (req, res, next) => req.u.rol === 'admin' && areas
 const soloAdmin = adminDe('control');
 const publico = ({ salt, hash, _id, accessEnvHash, activationCodeHash, sessionId, sessionId_control, sessionId_sara, sessionId_gabriela, sessionId_portero, ...r }) => r;
 
-let usuarios, asistencias, asistenciasPendientes, cierresPendientes, accesosEscuela, accesosEscuelaBloqueos, avisos, calificaciones, grupos, clases, permisos, anuncios, horarios, periodos, solicitudesRecuperacion, auditoria, avisosLeidos, reportesConducta, citatorios, suscripcionesPush;
+let cancelaciones, usuarios, asistencias, asistenciasPendientes, cierresPendientes, accesosEscuela, accesosEscuelaBloqueos, avisos, calificaciones, grupos, clases, permisos, anuncios, horarios, periodos, solicitudesRecuperacion, auditoria, avisosLeidos, reportesConducta, citatorios, suscripcionesPush;
 let recordatoriosPush;
 const PUSH_PUBLIC = process.env.VAPID_PUBLIC_KEY || '';
 const PUSH_PRIVATE = process.env.VAPID_PRIVATE_KEY || '';
@@ -497,13 +497,33 @@ app.get('/api/accesos', auth, h(async (req, res) => {
 }));
 
 let cacheVentana = { hasta: 0, dia: null, bloques: [] };
+let cacheCancel = { hasta: 0, fecha: '', lista: [] };
 async function ventanaAccesoHoy(ahora = new Date()) {
     const momento = fechaHoraMexico(ahora);
     if (cacheVentana.hasta < Date.now() || cacheVentana.dia !== momento.dia) {
         const bloques = momento.dia ? await horarios.find({ dia: momento.dia, tipo: 'clase' }).project({ area: 1, semestre: 1, grupo: 1, inicio: 1, fin: 1 }).toArray() : [];
         cacheVentana = { hasta: Date.now() + 60e3, dia: momento.dia, bloques };
     }
-    return { ...ventanaAcceso(cacheVentana.bloques, momento.minuto), hora: momento.hora };
+    if (cacheCancel.hasta < Date.now() || cacheCancel.fecha !== momento.fecha)
+    {
+        const todas = await cancelaciones.find({ fecha: momento.fecha }).toArray(), vigentes = [];
+        for (const c of todas) {
+            const gente = await usuarios.find({ rol: 'alumno', egresado: { $ne: true }, area: c.area, semestre: c.semestre, grupo: c.grupo }).project({ curp: 1, id: 1 }).toArray();
+            const curps = gente.map(a => a.curp || a.id).filter(Boolean);
+            const movs = curps.length ? await accesosEscuela.find({ fecha: momento.fecha, curp: { $in: curps } }).sort({ creado: 1 }).toArray() : [];
+            const ultimo = new Map(movs.map(m => [m.curp, m.tipo]));
+            if ([...ultimo.values()].some(t => t === 'entrada')) vigentes.push(c);
+        }
+        cacheCancel = { hasta: Date.now() + 15e3, fecha: momento.fecha, lista: vigentes };
+    }
+    const activas = cacheCancel.lista.filter(c => c.creado && new Date(c.creado) <= ahora);
+    const v = { ...ventanaAcceso(cacheVentana.bloques, momento.minuto), hora: momento.hora, canceladas: activas.map(c => ({ area: c.area, semestre: c.semestre, grupo: c.grupo })) };
+    if (activas.length && !v.salida.activa) {
+        const primera = fechaHoraMexico(new Date(Math.min(...activas.map(c => new Date(c.creado).getTime())))).hora;
+        v.salida = { abre: primera, cierra: '23:59', activa: true, porCancelacion: true };
+        if (!v.entrada.activa) v.modo = 'salida';
+    }
+    return v;
 }
 app.get('/api/portero/ventana', auth, adminDe('portero', 'control'), h(async (_req, res) => res.json(await ventanaAccesoHoy())));
 app.post('/api/portero/escanear', auth, adminDe('portero', 'control'), h(async (req, res) => {
@@ -523,10 +543,25 @@ app.post('/api/portero/escanear', auth, adminDe('portero', 'control'), h(async (
 
     if (req.u.adminArea === 'portero') {
         const v = await ventanaAccesoHoy(), modo = automatico ? v.modo : tipo;
+        const canceladoGrupo = (v.canceladas || []).some(c => c.area === alumno.area && c.semestre === alumno.semestre && String(c.grupo) === String(alumno.grupo));
+        if (modo === 'salida' && v.salida?.porCancelacion && !canceladoGrupo)
+            return bad(res, 'La salida solo está habilitada para los grupos con clases canceladas.', 403);
+        const hoyUlt = await accesosEscuela.find({ curp, fecha: fechaHoraMexico(new Date()).fecha }).sort({ creado: -1 }).limit(1).next();
+        if (automatico && hoyUlt?.tipo === 'entrada' && !canceladoGrupo && v.modo === 'entrada')
+            return bad(res, `Ya asistió: su entrada se registró a las ${hoyUlt.hora}.`, 409);
+        if (automatico && !hoyUlt && !v.entrada.activa)
+            return bad(res, 'No tiene entrada registrada hoy y la entrada ya cerró. Repórtalo en Servicios Escolares.', 409);
+        if (!canceladoGrupo || !(tipo === 'salida' || (automatico && !v.entrada.activa)))
         if (!modo || !v[modo]?.activa)
             return bad(res, modo ? `Escanear ${modo} no está habilitado ahora. Entrada: ${v.entrada.abre} a ${v.entrada.cierra}. Salida: desde ${v.salida.abre}.` : `No hay escaneo habilitado ahora. Entrada: ${v.entrada.abre} a ${v.entrada.cierra}. Salida: desde ${v.salida.abre}.`, 409);
     }
     const ahora = new Date(), fecha = fechaHoraMexico(ahora).fecha;
+    {
+        const delDia = await accesosEscuela.find({ curp, fecha }).toArray();
+        const sal = delDia.find(x => x.tipo === 'salida'), ent = delDia.find(x => x.tipo === 'entrada');
+        if (sal) return bad(res, `Ya salió: su salida se registró a las ${sal.hora}.`, 409);
+        if (ent && !automatico && tipo === 'entrada') return bad(res, `Ya asistió: su entrada se registró a las ${ent.hora}.`, 409);
+    }
     let bloqueoAdquirido = false;
     try {
         try {
@@ -728,6 +763,9 @@ app.post('/api/asistencias', auth, h(async (req, res) => {
     const calendario = await periodoActivo();
     if (!calendario || !estadoPeriodo(calendario, decision.fecha).enCiclo)
         return bad(res, 'No se permite registrar asistencia fuera del ciclo escolar o en un día sin clases.', 403);
+    const cancelada = await cancelaciones.find({ fecha: decision.fecha, area: grupoCaptura.area, semestre: grupoCaptura.semestre, grupo: grupoCaptura.grupo }).toArray();
+    if (cancelada.some(c => c.tipo === 'cancelar' || String(decision.bloque.inicio) >= c.desde))
+        return bad(res, 'Servicios Escolares canceló o terminó las clases de este grupo para hoy.', 403);
     if (decision.estado === 'revision') {
         const repetida = await asistenciasPendientes.findOne({
             curp,
@@ -1551,6 +1589,33 @@ app.post('/api/admin/suspensiones', auth, adminDe('sara'), h(async (req, res) =>
     await registrarCambio(req, 'Periodo sin clases programado', `${rango} · ${motivo}`);
     res.status(201).json({ ok: true, id, fechas: fechas.length });
 }));
+/* ---------- Cancelar o terminar clases de un grupo (solo Servicios Escolares) ---------- */
+app.post('/api/admin/cancelaciones', auth, adminDe('sara'), h(async (req, res) => {
+    const area = s(req.body?.area), semestre = s(req.body?.semestre), grupo = s(req.body?.grupo), fecha = s(req.body?.fecha), motivo = s(req.body?.motivo).slice(0, 120);
+    const tipo = req.body?.tipo === 'terminar' ? 'terminar' : 'cancelar', desde = tipo === 'terminar' ? s(req.body?.desde) : '00:00';
+    if (!area || !semestre || !grupo || !fechaValida(fecha) || !motivo) return bad(res, 'Elige el grupo, la fecha y escribe el motivo.');
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(desde)) return bad(res, 'Indica desde qué hora terminan las clases.');
+    const id = crypto.randomBytes(5).toString('hex');
+    cacheCancel.hasta = 0;
+    await cancelaciones.insertOne({ _id: id, area, semestre, grupo, fecha, tipo, desde, motivo, por: req.u.id, creado: new Date() });
+    const titulo = tipo === 'cancelar' ? 'Clases canceladas' : 'Clases terminadas antes';
+    const texto = tipo === 'cancelar'
+        ? `Se cancelan las clases de ${semestre} ${area} grupo ${grupo} el ${fecha}: ${motivo}.`
+        : `Las clases de ${semestre} ${area} grupo ${grupo} terminan a las ${desde} el ${fecha}: ${motivo}.`;
+    const alumnos = await usuarios.find({ rol: 'alumno', area, semestre, grupo }).toArray();
+    for (const a of alumnos) { { const c = a.curp || a.id; if (c && !a.egresado) await notificarAlumno(c, `cancel:${id}:${c}`, titulo, texto, '/#/horario'); }}
+    await registrarCambio(req, titulo, `${semestre} ${area} ${grupo} · ${fecha} · ${motivo}`);
+    res.status(201).json({ ok: true, id, avisados: alumnos.length });
+}));
+app.get('/api/cancelaciones', auth, h(async (req, res) => {
+    const ayer = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    res.json((await cancelaciones.find({ fecha: { $gte: ayer } }).sort({ fecha: 1 }).limit(200).toArray()).map(c => ({ id: c._id, area: c.area, semestre: c.semestre, grupo: c.grupo, fecha: c.fecha, tipo: c.tipo, desde: c.desde, motivo: c.motivo })));
+}));
+app.post('/api/admin/cancelaciones/:id/borrar', auth, adminDe('sara'), h(async (req, res) => {
+    await cancelaciones.deleteOne({ _id: s(req.params.id) }); cacheCancel.hasta = 0;
+    await registrarCambio(req, 'Cancelación de clases eliminada', s(req.params.id));
+    res.json({ ok: true });
+}));
 app.post('/api/anuncios', auth, adminDe('sara', 'control'), h(async (req, res) => {
     const titulo = s(req.body.titulo).slice(0, 80), mensaje = s(req.body.mensaje).slice(0, 1000), para = DESTINOS[s(req.body.destino)];
     if (!titulo || !mensaje || !para) return bad(res, 'Escribe el título, el mensaje y elige a quién va');
@@ -1952,6 +2017,7 @@ async function iniciarServidor() {
         anuncios = db.collection('anuncios');
         horarios = db.collection('horarios');
         periodos = db.collection('periodos');
+        cancelaciones = db.collection('cancelaciones');
         avisos = db.collection('avisos');
         suscripcionesPush = db.collection('suscripcionesPush');
         recordatoriosPush = db.collection('recordatoriosPush');

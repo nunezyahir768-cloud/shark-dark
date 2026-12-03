@@ -26,7 +26,7 @@ const MENU = {
 };
 const MENU_ADMIN = { portero: [['inicio', 'Inicio'], ['escaner', 'Escáner']], sara: [['inicio', 'Inicio'], ['permisos', 'Permisos'], ['reportes', 'Reportes'], ['citatorios', 'Citatorios'], ['avisos', 'Notificaciones']], gabriela: [['inicio', 'Inicio'], ['horarios', 'Horarios']], control: [['inicio', 'Inicio'], ['cuentas', 'Cuentas'], ['calificaciones', 'Calificaciones'], ['periodos', 'Periodos']] };
 const GRUPOS_MENU = [['Académico', ['inicio', 'asistencia', 'horario', 'calificaciones', 'perfil', 'perfiles']], ['Trámites', ['permisos', 'reportes', 'citatorios', 'avisos']], ['Gestión', null]];
-const NOMBRE_AREA_ADMIN = { control: 'Control Escolar', sara: 'Lic. Sara', gabriela: 'Ing. Gabriela', portero: 'Portero' };
+const NOMBRE_AREA_ADMIN = { control: 'Control Escolar', sara: 'Servicios Escolares', gabriela: 'Servicios Docentes', portero: 'Prefectura' };
 const INICIO = { alumno: 'inicio', tutor: 'inicio', docente: 'inicio', admin: 'inicio' };
 const PAGINAS = {
   inicio: { alumno: Inicio, tutor: Inicio, docente: Inicio, admin: InicioAdmin },
@@ -169,7 +169,7 @@ function Shell({ ses, estilo }) {
   const rutaPermitida = menu.some(([clave]) => clave === ruta) || (rutasPerfil.includes(ruta) && !!(PAGINAS[ruta] || {})[rol]);
   const Pag = rutaPermitida ? (PAGINAS[ruta] || {})[rol] : null;
   const iniciarTutorial = () => { setTutorial(true); location.hash = '#/inicio'; };
-  const tipoCuenta = rol === 'admin' ? 'Control Escolar' : ROL[rol];
+  const tipoCuenta = rol === 'admin' ? 'Portal administrativo' : ROL[rol];
   const nombreCuenta = rol === 'admin' ? (NOMBRE_AREA_ADMIN[areaAdmin] || 'Control Escolar') : ses.nombre;
   const iconoCampana = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>;
   const paginaProps = ruta === 'inicio' ? { onTutorial: iniciarTutorial } : {};

@@ -541,7 +541,7 @@ export function Escaner() {
   const reintentos = useRef(new Map()), colaQR = useRef([]), procesandoCola = useRef(false), recientes = useRef(new Map());
   const sesion = SD.session() || {}, tieneAccesoEscolar = sesion.rol === 'admin' && ['portero', 'control'].includes(sesion.adminArea);
   const enLinea = online && !sesion.offline;
-  const [ventana, setVentana] = useState(null), modoRef = useRef(null);
+  const [ventana, setVentana] = useState(null), modoRef = useRef(null), [escaneando, setEscaneando] = useState(false);
   const modo = ventana?.modo || null; modoRef.current = modo;
   useEffect(() => {
     if (!tieneAccesoEscolar) return;
@@ -609,8 +609,8 @@ export function Escaner() {
     const alumnoCurp = String(valor || '').trim().toUpperCase();
     if (!/^[A-Z0-9]{18}$/.test(alumnoCurp)) return ban('err', 'QR no válido', 'El código no contiene una CURP de alumno.');
     if (!enLinea) return ban('err', 'Sin conexión', 'No se registró el acceso. Conéctate y vuelve a escanear el QR.');
-    const tipo = modoRef.current;
-    if (!tipo) return ban('warn', 'Escaneo no habilitado', ventana ? `Entrada: ${ventana.entrada.abre} a ${ventana.entrada.cierra}. Salida: desde ${ventana.salida.abre}.` : 'Consultando horario…');
+    const tipo = 'auto';
+    if (ventana && !ventana.modo) return ban('warn', 'Escaneo no habilitado', ventana ? `Entrada: ${ventana.entrada.abre} a ${ventana.entrada.cierra}. Salida: desde ${ventana.salida.abre}.` : 'Consultando horario…');
     if ((recientes.current.get(alumnoCurp) || 0) > Date.now()) return;
     recientes.current.set(alumnoCurp, Date.now() + 30 * 60e3);
     const clave = `${alumnoCurp}:${tipo}`, uid = reintentos.current.get(clave) || crypto.randomUUID();
@@ -622,11 +622,11 @@ export function Escaner() {
   return (<>
     <Hero titulo={tieneAccesoEscolar ? 'Entrada y salida escolar' : 'Escáner'} sub={tieneAccesoEscolar ? 'Escanea el QR del alumno: se registra al instante.' : 'Escanea el QR de un alumno, o escribe su CURP, para ver su ficha.'} /><Banner b={b} />
     {tieneAccesoEscolar && !enLinea && <p className="msg" role="alert">Sin conexión: los accesos no se guardan sin validación del servidor.</p>}
-    {tieneAccesoEscolar && <Card><div className="modos-acceso" role="tablist" aria-label="Tipo de escaneo">
-      {[['entrada', 'Escanear entrada'], ['salida', 'Escanear salida']].map(([k, nombre]) => { const w = ventana?.[k], activo = modo === k; return (
-        <button key={k} type="button" role="tab" aria-selected={activo} disabled={!activo} className={'modo-acceso' + (activo ? ' on' : '')}><b>{nombre}</b><small>{!w ? 'Consultando…' : activo ? (k === 'entrada' ? `Abierto hasta ${w.cierra}` : `Abierto desde ${w.abre}`) : (k === 'entrada' && modo === 'salida' ? 'Cerrado por hoy' : `Abre a las ${w.abre}`)}</small></button>); })}
-    </div>{ventana && !modo && <p className="sub" role="status" style={{ margin: '10px 0 0' }}>Fuera de horario. La entrada abre a las {ventana.entrada.abre}.</p>}</Card>}
-    <Card><Camara disabled={tieneAccesoEscolar && (!enLinea || !modo)} onTexto={tieneAccesoEscolar ? encolarQR : ver} onError={m => ban('err', 'Cámara', m)} />
+    {tieneAccesoEscolar && <Card>
+      <button className="btn" type="button" aria-pressed={escaneando} onClick={() => setEscaneando(x => !x)}>{escaneando ? 'DETENER' : 'ESCANEAR'}</button>
+      <p className="sub" role="status" style={{ margin: '10px 0 0' }}>{!ventana ? 'Consultando horario…' : ventana.salida?.porCancelacion ? `Salida habilitada para grupos con clases canceladas desde las ${ventana.salida.abre}.${ventana.entrada.activa ? ' La entrada sigue abierta.' : ''}` : modo === 'entrada' ? `Entrada abierta hasta las ${ventana.entrada.cierra}.` : modo === 'salida' ? `Salida abierta desde las ${ventana.salida.abre}.` : `Fuera de horario. La entrada abre a las ${ventana.entrada.abre}.`}</p>
+    </Card>}
+    <Card>{(!tieneAccesoEscolar || escaneando) ? <Camara disabled={tieneAccesoEscolar && (!enLinea || !modo)} onTexto={tieneAccesoEscolar ? encolarQR : ver} onError={m => ban('err', 'Cámara', m)} /> : <p className="sub" style={{ margin: 0 }}>Toca ESCANEAR para abrir la cámara.</p>}
       <p className="sub" style={{ margin: '8px 0 0' }}>{tieneAccesoEscolar ? 'Mantén el lector abierto y muestra los QR uno tras otro; las lecturas se procesan en fila.' : 'Después de cada lectura, apunta al siguiente código.'}</p>
       {tieneAccesoEscolar && colaPendiente > 0 && <p className="sub" role="status">Guardando accesos… {colaPendiente} {colaPendiente === 1 ? 'lectura' : 'lecturas'} en proceso o en fila.</p>}
       <div className="fila2" style={{ marginTop: 12 }}><input value={curp} maxLength="18" placeholder="CURP" onChange={e => setCurp(e.target.value.toUpperCase())} style={{ marginTop: 0 }} /><button className="btn" style={{ flex: 'none', width: 80, margin: 0 }} disabled={tieneAccesoEscolar && (!enLinea || !modo)} onClick={() => tieneAccesoEscolar ? encolarQR(curp) : ver(curp)}>OK</button></div></Card>

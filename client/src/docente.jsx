@@ -30,11 +30,13 @@ export function Camara({ onTexto, onError, disabled = false }) {
 export function AsistenciaDocente() {
   const d = useDatos(), [clases] = useCached('clases', '/api/clases'), [bl] = useCached('horario', '/api/horarios');
   const [periodo] = useCached('periodo', '/api/periodos');
+  const [canc] = useCached('cancelaciones', '/api/cancelaciones');
   const [pendientes, cargarPendientes] = useCached('asistencias_pendientes', '/api/asistencias/pendientes'), [b, ban] = useBanner();
   const [cid, setCid] = useState(localStorage.getItem('sd_clase_id') || ''), [curp, setCurp] = useState(''), [qr, setQr] = useState(false), [panel, setPanel] = useState(''), [fechaRevision, setFechaRevision] = useState(hoyISO());
   const [instante, setInstante] = useState(() => fechaHoraMexico());
   const lc = clases || [], periodoPermiteAsistencia = periodo?.estado?.enCiclo === true;
-  const horario = estadoAsistenciaHorario(periodoPermiteAsistencia ? bl || [] : [], instante);
+  const sinCancelar = (bl || []).filter(b => !(canc || []).some(c => c.fecha === instante.fecha && c.area === b.area && c.semestre === b.semestre && String(c.grupo) === String(b.grupo) && (c.tipo === 'cancelar' || b.inicio >= c.desde)));
+  const horario = estadoAsistenciaHorario(periodoPermiteAsistencia ? sinCancelar : [], instante);
   useEffect(() => { const t = setInterval(() => setInstante(fechaHoraMexico()), 15000); return () => clearInterval(t); }, []);
   useEffect(() => { document.addEventListener('sd-sync', cargarPendientes); return () => document.removeEventListener('sd-sync', cargarPendientes); }, [cargarPendientes]);
   const claseDeBloque = x => lc.find(k => k.id === x.claseId) || lc.find(k => k.area === x.area && k.semestre === x.semestre && k.grupo === x.grupo && k.materia.toLowerCase() === String(x.materia || '').toLowerCase()) || null;

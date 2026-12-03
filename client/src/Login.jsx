@@ -14,14 +14,14 @@ const ERROR_RED = /failed to fetch|networkerror|network request failed|load fail
 
 const Cabecera = ({ control, sello }) => (
   <>
-    <h1 className="pc-titulo">{control ? 'CONTROL ESCOLAR' : 'TIBURONES'}</h1>
+    <h1 className="pc-titulo">{control ? 'PORTAL ADMINISTRATIVO' : 'TIBURONES'}</h1>
     <p className="pc-sello">{sello || 'CBTIS 170'}</p>
   </>
 );
 
 export default function Login({ onOk, onInstall, installMessage }) {
   const controlEscolar = location.pathname.replace(/\/+$/, '') === '/control-escolar';
-  /* Las pantallas de bienvenida (TIBURONES y Control Escolar) se quitaron: se entra directo a identificarse. */
+  /* Las pantallas de bienvenida (TIBURONES y portal administrativo) se quitaron: se entra directo a identificarse. */
   const [bienvenida, setBienvenida] = useState(false);
   const [controlListo, setControlListo] = useState(true);
   const [rol, setRol] = useState('');
@@ -120,7 +120,7 @@ export default function Login({ onOk, onInstall, installMessage }) {
     : modo === 'activar' ? 'activar'
     : etapa === 'curp' ? 'curp' : 'password';
   const compacto = vista !== 'bienvenida' && vista !== 'control';
-  const etiquetas = { bienvenida: 'Bienvenida a Tiburones', control: 'Acceso de Control Escolar', 'control-pass': 'Contraseña de Control Escolar', curp: 'Identificación con CURP', password: 'Contraseña', activar: 'Crear contraseña', recuperar: 'Recuperar contraseña', 'recuperar-ok': 'Solicitud enviada' };
+  const etiquetas = { bienvenida: 'Bienvenida a Tiburones', control: 'Portal administrativo', 'control-pass': 'Contraseña del portal administrativo', curp: 'Identificación con CURP', password: 'Contraseña', activar: 'Crear contraseña', recuperar: 'Recuperar contraseña', 'recuperar-ok': 'Solicitud enviada' };
   const estadoRed = enLinea
     ? (SD.offlineHabilitado ? 'Conectado. El acceso actualiza tus datos guardados.' : 'Conectado. El acceso offline se habilita en builds realizados con TOKEN_SECRET configurado.')
     : 'Sin conexión: usa una cuenta que ya haya iniciado sesión en línea en este dispositivo.';
@@ -139,7 +139,7 @@ export default function Login({ onOk, onInstall, installMessage }) {
 
         {vista === 'control' && <>
           <Cabecera control sello="CBTIS 170 · PORTAL ADMINISTRATIVO" />
-          <p className="pc-desc">Acceso para el personal autorizado de Control Escolar.</p>
+          <p className="pc-desc">Acceso para el personal autorizado del portal administrativo.</p>
           <BotonLiquido estado={estadoAccion} texto="CONTINUAR" textoCarga="Preparando acceso…" textoListo="Acceso listo" onClick={abrirControl} disabled={ocupado} />
           <div className="pc-enlaces"><a className="pc-enlace suave" href="/">Volver a TIBURONES</a></div>
         </>}
@@ -164,7 +164,7 @@ export default function Login({ onOk, onInstall, installMessage }) {
             <p className="msg" role="alert">{msg}</p>
           </form>
           <div className="pc-enlaces">
-            <a className="pc-enlace" href="/control-escolar">Acceso de Control Escolar</a>
+            <a className="pc-enlace" href="/control-escolar">Portal administrativo</a>
             <button className="pc-enlace suave" type="button" onClick={onInstall}>Descargar acceso directo</button>
             {installMessage && <p className="pc-nota" role="status" style={{ margin: 0 }}>{installMessage}</p>}
           </div>

@@ -43,7 +43,7 @@ function crearRegistroAcceso({ uid, curp, alumno, tipo, actor, creado = new Date
     hora: momento.hora,
     creado,
     registradoPor: actor.id,
-    registradoPorNombre: actor.nombre || 'Portero',
+    registradoPorNombre: actor.nombre || 'Prefectura',
     registradoPorArea: actor.adminArea
   };
 }
