@@ -378,7 +378,7 @@ html[data-estilo="holo"] .btn{box-shadow:none}
 
 /* ===== Orden general ===== */
 .avisos-lista{display:block}
-.avisos-grupo{margin:18px 4px 4px;font:600 .75rem inherit;font-family:inherit;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.avisos-grupo{margin:18px 4px 4px;font-size:.75rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .aviso-fila{border-bottom:1px solid var(--linea)}
 .aviso-fila__cab{display:flex;align-items:center;gap:12px;width:100%;padding:13px 4px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .aviso-punto{flex:none;width:8px;height:8px;border-radius:50%;background:transparent}
@@ -396,7 +396,7 @@ html[data-estilo="holo"] .btn{box-shadow:none}
 
 main>*+*{margin-top:14px}
 html .card{padding:16px 18px;border-radius:14px;box-shadow:none;margin-bottom:0}
-html .card h2,html .card h3{font:600 .8125rem inherit;font-family:inherit;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+html .card h2,html .card h3{font-size:.8125rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
 html .card h2::before,html .card h3::before{display:none!important}
 html .card h2 .apartado-icon,html .card h2 svg{display:none}
 html .tag{font-size:.6875rem;padding:2px 8px;border-radius:6px}
@@ -404,3 +404,51 @@ html .l li{padding:10px 0;border-bottom:1px solid var(--linea)}
 html .l li:last-child{border-bottom:0}
 html .btn+.btn{margin-top:10px}
 html .chips-filtro{margin-bottom:10px}
+
+/* ===== Orden: menú en grupos, filas, botones, tablas móviles, tipografía ===== */
+.nav-grupo{margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid var(--linea)}
+.nav-grupo:last-child{border-bottom:0}
+.nav-grupo__t{margin:10px 13px 4px;font-size:.6875rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);opacity:.8}
+.side nav a.nav-salir{margin-top:0}
+.side nav svg{width:20px;height:20px;flex:none}
+
+/* Filas en vez de tarjetas (Permisos, Reportes, Citatorios, Calificaciones) */
+body[data-ruta="permisos"] main>.card,body[data-ruta="reportes"] main>.card,body[data-ruta="citatorios"] main>.card,body[data-ruta="calificaciones"] main>.card.anuncio{background:transparent!important;border:0!important;border-bottom:1px solid var(--linea)!important;border-radius:0!important;box-shadow:none!important;padding:14px 4px!important}
+body[data-ruta="permisos"] main>.card h2,body[data-ruta="reportes"] main>.card h2,body[data-ruta="citatorios"] main>.card h2{margin-bottom:6px}
+
+/* Un solo botón principal: los siguientes rojos seguidos pasan a contorno */
+main .btn:not(.sec)~.btn:not(.sec){background:transparent;color:var(--text);border:1px solid var(--linea);box-shadow:none}
+form .btn{width:100%}
+
+/* Escala tipográfica */
+.hero h1{font-size:1.5rem;font-weight:600}
+main{font-size:1rem}
+.sub,small,.card small{font-size:.8125rem}
+.vacio{color:var(--muted);font-size:.875rem;text-align:left;padding:8px 2px}
+
+/* Formularios */
+label{display:block;margin:12px 0 6px;font-size:.8125rem;font-weight:600;color:var(--muted)}
+input,select,textarea{min-height:46px}
+
+/* Colores con significado */
+.tag.ok{background:rgba(32,160,84,.14);color:#1f8f4e;border-color:transparent}
+.tag.warn{background:rgba(224,150,20,.16);color:#b26b00;border-color:transparent}
+.tag.err{background:rgba(214,0,15,.12);color:#c4001a;border-color:transparent}
+
+/* Tablas en celular: cada fila es un bloque con etiquetas */
+@media(max-width:600px){
+  .tabla table.tb:not(.boleta):not(.ht){display:block}
+  .tabla table.tb:not(.boleta):not(.ht) thead{display:none}
+  .tabla table.tb:not(.boleta):not(.ht) tbody,.tabla table.tb:not(.boleta):not(.ht) tr{display:block}
+  .tabla table.tb:not(.boleta):not(.ht) tr{border-bottom:1px solid var(--linea);padding:10px 0}
+  .tabla table.tb:not(.boleta):not(.ht) td{display:flex;justify-content:space-between;gap:12px;padding:3px 2px;border:0;text-align:right}
+  .tabla table.tb:not(.boleta):not(.ht) td::before{content:attr(data-label);color:var(--muted);font-size:.8125rem;text-align:left}
+  .tabla table.tb:not(.boleta):not(.ht) td[colspan]::before{content:none}
+  .tabla table.tb:not(.boleta):not(.ht) td[colspan]{justify-content:flex-start;text-align:left}
+}
+
+/* Tarjetas de menú: cuadro con borde */
+.secciones-vista{gap:12px}
+.seccion-vista{border:1px solid var(--linea)!important;border-radius:14px!important;padding:18px 18px!important;background:var(--card)!important;min-height:64px;align-items:center}
+.seccion-vista:hover{border-color:var(--rojo)!important}
+.seccion-vista__texto b{font-size:1rem}

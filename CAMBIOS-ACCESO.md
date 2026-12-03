@@ -114,3 +114,11 @@ Restaura `Login.jsx`, `Logo.jsx` y `main.jsx` desde git (`git checkout -- client
 ## Orden: notificaciones y toda la app
 - Notificaciones: filas compactas agrupadas (Hoy / Ayer / Esta semana / Anteriores), punto rojo en no leídas, etiqueta Dirección/Sistema, se expanden al tocar y se marcan leídas solas; contador en las pestañas.
 - General: separación uniforme entre bloques, tarjetas planas, títulos de tarjeta en mayúsculas pequeñas sin iconos ni barra dorada, etiquetas más pequeñas, listas con separadores. sw.js v77.
+
+## Orden general (fase 2)
+- Menú lateral en grupos: Académico, Trámites, Gestión (admin) y Cuenta (Mi cuenta, Mi QR para alumno, Cerrar sesión).
+- Permisos, Reportes y Citatorios como filas con separador.
+- Un solo botón rojo principal por bloque (los siguientes en contorno); formularios con etiqueta arriba y botón a ancho completo.
+- Tablas en celular como bloques con etiqueta; escala tipográfica y estados vacíos uniformes; colores de etiquetas: verde correcto, ámbar retardo, rojo falta/error. sw.js v78.
+
+- Tarjetas de menú (Asistencia, Horario, etc.): cuadro con borde fino y esquinas redondeadas; sw.js v79.

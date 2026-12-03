@@ -25,6 +25,7 @@ const MENU = {
   admin: [['inicio', 'Inicio'], ['cuentas', 'Cuentas'], ['grupos', 'Grupos'], ['permisos', 'Permisos'], ['avisos', 'Notificaciones'], ['reportes', 'Reportes'], ['escaner', 'Escáner']]
 };
 const MENU_ADMIN = { portero: [['inicio', 'Inicio'], ['escaner', 'Escáner']], sara: [['inicio', 'Inicio'], ['permisos', 'Permisos'], ['reportes', 'Reportes'], ['citatorios', 'Citatorios'], ['avisos', 'Notificaciones']], gabriela: [['inicio', 'Inicio'], ['horarios', 'Horarios']], control: [['inicio', 'Inicio'], ['cuentas', 'Cuentas'], ['calificaciones', 'Calificaciones'], ['periodos', 'Periodos']] };
+const GRUPOS_MENU = [['Académico', ['inicio', 'asistencia', 'horario', 'calificaciones', 'perfil', 'perfiles']], ['Trámites', ['permisos', 'reportes', 'citatorios', 'avisos']], ['Gestión', null]];
 const NOMBRE_AREA_ADMIN = { control: 'Control Escolar', sara: 'Lic. Sara', gabriela: 'Ing. Gabriela', portero: 'Portero' };
 const INICIO = { alumno: 'inicio', tutor: 'inicio', docente: 'inicio', admin: 'inicio' };
 const PAGINAS = {
@@ -145,6 +146,11 @@ function BarraInferior({ rol, menu, ruta, onMas, abierto, onPerfil, dial, noLeid
 function Shell({ ses, estilo }) {
   const rol = ses.rol, areaAdmin = rol === 'admin' ? localStorage.getItem('sd_admin_area') : '', menu = rol === 'admin' ? (MENU_ADMIN[areaAdmin] || MENU_ADMIN.portero) : MENU[rol], [abre, setAbre] = useState(false), [tutorial, setTutorial] = useState(false), [qrBarra, setQrBarra] = useState(false), [dial, setDial] = useState(false);
   const ruta = useRuta() || INICIO[rol];
+  useEffect(() => { document.body.dataset.ruta = ruta; }, [ruta]);
+  useEffect(() => {
+    const et = () => document.querySelectorAll('table.tb:not(.boleta):not(.ht)').forEach(t => { const h = [...t.querySelectorAll('thead th')].map(x => x.textContent.trim()); t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { if (h[i] && td.dataset.label !== h[i]) td.dataset.label = h[i]; })); });
+    et(); const mo = new MutationObserver(et); mo.observe(document.body, { childList: true, subtree: true }); return () => mo.disconnect();
+  }, []);
   const noLeidas = useNoLeidas(ses, ruta), enBarra = clavesBarra(rol, menu), menuLateral = menu.filter(([k]) => !enBarra.includes(k));
   const [yo, setYo] = useState(null), [vinc, setVinc] = useState([]), [activo, setActivo] = useState(sessionStorage.getItem('sd_alumno') || '');
   useEffect(() => {
@@ -177,15 +183,22 @@ function Shell({ ses, estilo }) {
           <aside className={'side' + (abre ? ' abre' : '')}>
             <div className="marca"><Logo darkIcon alt="TIBURONES CBTIS 170" /><span>TIBURONES<small>CBTIS 170</small></span></div>
             <button className="side-close" type="button" aria-label="Cerrar menú" onClick={() => setAbre(false)}>×</button>
-            <nav>{menuLateral.map(([k, t]) => {
-              const activa = ruta === k || (k === 'perfil' && ruta === 'perfiles');
-              return <a key={k} href={'#/' + k} className={activa ? 'on' : ''} aria-current={activa ? 'page' : undefined}><IconoMenu nombre={k} /><span>{t}</span></a>;
+            <nav>{GRUPOS_MENU.map(([titulo, claves]) => {
+              const its = menuLateral.filter(([k]) => claves ? claves.includes(k) : !GRUPOS_MENU.some(([, c]) => c && c.includes(k)));
+              if (!its.length) return null;
+              return <div className="nav-grupo" key={titulo}><p className="nav-grupo__t">{titulo}</p>{its.map(([k, t]) => {
+                const activa = ruta === k || (k === 'perfil' && ruta === 'perfiles');
+                return <a key={k} href={'#/' + k} className={activa ? 'on' : ''} aria-current={activa ? 'page' : undefined}><IconoMenu nombre={k} /><span>{t}</span></a>;
+              })}</div>;
             })}
-              <a href="#/salir" className="nav-salir" onClick={e => { e.preventDefault(); if (confirm('¿Seguro que quieres cerrar sesión?')) SD.logout(); }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg><span>Cerrar sesión</span></a>
+              <div className="nav-grupo"><p className="nav-grupo__t">Cuenta</p>
+                <a href="#/cuenta" className={ruta === 'cuenta' ? 'on' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg><span>Mi cuenta</span></a>
+                {rol === 'alumno' && <a href="#/qr" onClick={e => { e.preventDefault(); setAbre(false); setQrBarra(true); }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v7h-3M14 20h.01" /></svg><span>Mi QR</span></a>}
+                <a href="#/salir" className="nav-salir" onClick={e => { e.preventDefault(); if (confirm('¿Seguro que quieres cerrar sesión?')) SD.logout(); }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg><span>Cerrar sesión</span></a>
+              </div>
             </nav>
             <div className="pie">
               <div className="quien"><b>{ses.nombre}</b><small>{ROL[rol]}</small></div>
-              <a href="#/cuenta">Mi cuenta</a>
             </div>
           </aside>
           <div className={'velo' + (abre ? ' abre' : '')} onClick={() => setAbre(false)} />
