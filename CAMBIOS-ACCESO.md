@@ -102,3 +102,15 @@ Restaura `Login.jsx`, `Logo.jsx` y `main.jsx` desde git (`git checkout -- client
 - Asistencia docente: tarjeta "Clase en curso" que toma automáticamente la materia y el grupo según el horario; botones Escanear y Revisar.
 - Responsive: ya no hay marco de teléfono en pantallas grandes. Tablet (861-1099px) con menú deslizable a ancho completo; escritorio (1100px+) con menú lateral fijo y contenido amplio.
 - sw.js: sharkdark-v74.
+
+## Fondo de partículas, Salir en menú, notificaciones, entradas/salidas y paleta
+- Todo el portal usa las mismas partículas del acceso (no en modo ligero).
+- "Cerrar sesión" es una fila del menú con icono de salida y confirmación; se quitó del pie.
+- Notificaciones: pestañas Hoy / Dirección / Todas; se eliminó la tarjeta con interruptor; botón "Permitir notificaciones" que desaparece al concederse.
+- Registro de entradas y salidas: lista de movimientos "Nombre · entrada/salida" con fecha y hora, más reciente primero (filtros conservados).
+- Se quitaron las descripciones de tarjetas de menú y subtítulos de página (Hero).
+- Paleta: claro = fondo blanco, texto negro; oscuro = fondo negro, texto blanco; rojo solo en acentos. sw.js v75.
+
+## Orden: notificaciones y toda la app
+- Notificaciones: filas compactas agrupadas (Hoy / Ayer / Esta semana / Anteriores), punto rojo en no leídas, etiqueta Dirección/Sistema, se expanden al tocar y se marcan leídas solas; contador en las pestañas.
+- General: separación uniforme entre bloques, tarjetas planas, títulos de tarjeta en mayúsculas pequeñas sin iconos ni barra dorada, etiquetas más pequeñas, listas con separadores. sw.js v77.

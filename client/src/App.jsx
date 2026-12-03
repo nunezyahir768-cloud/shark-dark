@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { transicionTema, transicionPagina } from './efectos.js';
 import { BotonTema } from './Estilos.jsx';
 import Intro from './Intro.jsx';
+import { Particulas } from './Acceso.jsx';
 import SD from './sd.js';
 import Logo from './Logo.jsx';
 import Login, { CambiarPassword } from './Login.jsx';
@@ -171,6 +172,7 @@ function Shell({ ses, estilo }) {
     <AlumnoCtx.Provider value={alumno}>
       <TutorCtx.Provider value={{ vinc, activo: alumno ? alumno.curp : '', setActivo: elegir }}>
         
+        {!document.documentElement.dataset.ligero && <Particulas />}
         <div className={'app con-barra' + (tutorial ? ' tutorial-activo' : '')}>
           <aside className={'side' + (abre ? ' abre' : '')}>
             <div className="marca"><Logo darkIcon alt="TIBURONES CBTIS 170" /><span>TIBURONES<small>CBTIS 170</small></span></div>
@@ -178,11 +180,12 @@ function Shell({ ses, estilo }) {
             <nav>{menuLateral.map(([k, t]) => {
               const activa = ruta === k || (k === 'perfil' && ruta === 'perfiles');
               return <a key={k} href={'#/' + k} className={activa ? 'on' : ''} aria-current={activa ? 'page' : undefined}><IconoMenu nombre={k} /><span>{t}</span></a>;
-            })}</nav>
+            })}
+              <a href="#/salir" className="nav-salir" onClick={e => { e.preventDefault(); if (confirm('¿Seguro que quieres cerrar sesión?')) SD.logout(); }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg><span>Cerrar sesión</span></a>
+            </nav>
             <div className="pie">
               <div className="quien"><b>{ses.nombre}</b><small>{ROL[rol]}</small></div>
               <a href="#/cuenta">Mi cuenta</a>
-              <a href="#/salir" className="pie-salir" onClick={e => { e.preventDefault(); if (confirm('¿Seguro que quieres salir de tu cuenta?')) SD.logout(); }}>Salir</a>
             </div>
           </aside>
           <div className={'velo' + (abre ? ' abre' : '')} onClick={() => setAbre(false)} />

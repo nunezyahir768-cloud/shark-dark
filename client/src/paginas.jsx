@@ -10,39 +10,25 @@ const Sin = () => <Card><p className="vacio">No tienes un alumno vinculado. Pide
 /* Interruptor "Ghost Trail": la perilla se desliza dejando una estela de imágenes que se desvanecen. */
 function BotonAvisos() {
   const leer = () => typeof Notification !== 'undefined' && Notification.permission === 'granted' && !SD.notifApagadas();
-  const [activo, setActivo] = useState(leer), [error, setError] = useState(''), [cargando, setCargando] = useState(false), pista = useRef(null);
+  const [activo, setActivo] = useState(leer), [error, setError] = useState(''), [cargando, setCargando] = useState(false);
   useEffect(() => {
     const revisar = () => setActivo(leer());
     window.addEventListener('focus', revisar); document.addEventListener('visibilitychange', revisar);
-    if (leer()) SD.registrarPush().catch(e => setError(e.message || 'No se pudo vincular este dispositivo con el servidor.'));
+    if (leer()) SD.registrarPush().catch(() => {});
     return () => { window.removeEventListener('focus', revisar); document.removeEventListener('visibilitychange', revisar); };
   }, []);
-  function estela(haciaOn) {
-    const el = pista.current; if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.ligero) return;
-    const recorrido = el.clientWidth - 26 - 8;
-    for (let i = 0; i < 4; i++) {
-      const g = document.createElement('i'); g.className = 'gt-fantasma'; el.appendChild(g);
-      const a = haciaOn ? 0 : recorrido, b = haciaOn ? recorrido : 0, f = (i + 1) / 5;
-      g.animate([{ transform: `translateX(${a}px)`, opacity: .55 - i * .1 }, { transform: `translateX(${a + (b - a) * (f + .25)}px)`, opacity: 0 }], { duration: 380 + i * 70, delay: i * 35, easing: 'ease-out', fill: 'backwards' }).onfinish = () => g.remove();
-    }
-  }
-  async function cambiar() {
-    if (cargando) return;
-    setError('');
-    if (activo) { estela(false); setActivo(false); await SD.desactivarPush(); return; }
-    setCargando(true);
+  if (activo || typeof Notification === 'undefined') return null;
+  async function permitir() {
+    setError(''); setCargando(true);
     try {
       const permiso = await SD.permisoAvisos();
-      if (permiso === 'granted') { estela(true); setActivo(true); await SD.registrarPush(); }
-      else setError(permiso === 'denied' ? 'Las notificaciones están bloqueadas. Permítelas desde los ajustes de este sitio en tu navegador.' : 'No se activaron las notificaciones. Inténtalo de nuevo.');
-    } catch (e) { setError(e.message || 'No se pudieron activar las notificaciones.'); }
+      if (permiso === 'granted') { setActivo(true); await SD.registrarPush(); }
+      else setError(permiso === 'denied' ? 'Están bloqueadas. Permítelas desde los ajustes del sitio en tu navegador.' : 'No se permitieron. Inténtalo de nuevo.');
+    } catch (e) { setError(e.message || 'No se pudieron activar.'); }
     finally { setCargando(false); }
   }
   return <>
-    <button type="button" role="switch" aria-checked={activo} className={'gt-fila' + (activo ? ' on' : '')} onClick={cambiar} disabled={cargando}>
-      <span className="gt-texto"><b>Notificaciones</b><small>{cargando ? 'Conectando…' : activo ? 'Activadas en este dispositivo' : 'Desactivadas'}</small></span>
-      <span className="gt-pista" ref={pista}><i className="gt-perilla" /></span>
-    </button>
+    <button type="button" className="btn" onClick={permitir} disabled={cargando}>{cargando ? 'CONECTANDO…' : 'PERMITIR NOTIFICACIONES'}</button>
     {error && <p className="msg" role="status">{error}</p>}
   </>;
 }
@@ -152,7 +138,7 @@ export function AsistenciaVer() {
       <Card title="Asistencia por fecha"><div className="tabla"><table className="tb"><thead><tr><th>Día</th><th>Mes</th><th>Año</th><th>¿Asistió?</th></tr></thead>
         <tbody>{diasEscuela.map(({ fecha, asistio }) => { const [anio, mes, dia] = fecha.split('-'); return <tr key={fecha}><td>{Number(dia)}</td><td>{Number(mes)}</td><td>{anio}</td><td aria-label={asistio ? 'Sí asistió' : 'No asistió'}>{asistio ? '☑' : '✕'}</td></tr>; })}
           {!diasEscuela.length && <tr><td colSpan="4">Sin registros todavía</td></tr>}</tbody></table></div></Card>
-      <AccesosEscuela curp={al.curp} />
+      <AccesosEscuela curp={al.curp} nombre={al.nombre} />
     </PanelEmergente>
     <PanelEmergente abierto={modal === 'clase'} titulo="Asistencia por clase" onCerrar={() => setModal('')}>
       <Card title="Resumen por materia"><div className="tabla"><table className="tb"><thead><tr><th className="izq">Materia</th><th>Asistió</th><th>Retardos</th><th>Faltas</th><th>Justif.</th><th>%</th></tr></thead>
@@ -184,14 +170,14 @@ function IconoSeccionAsistencia({ nombre }) {
 function TarjetaSeccionAsistencia({ icono, titulo, resumen, acento, onClick }) {
   return <button type="button" className={`seccion-vista ${acento || ''}`} onClick={onClick} aria-haspopup="dialog">
     <span className="seccion-vista__icono"><IconoSeccionAsistencia nombre={icono} /></span>
-    <span className="seccion-vista__texto"><b>{titulo}</b><span>{resumen}</span></span>
+    <span className="seccion-vista__texto"><b>{titulo}</b></span>
     <svg className="seccion-vista__flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
   </button>;
 }
 
 const DIA_CORTO = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], MES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const etiquetaDia = f => { const [a, m, d] = f.split('-').map(Number); return `${DIA_CORTO[new Date(a, m - 1, d).getDay()]} ${d} ${MES_CORTO[m - 1]}`; };
-function AccesosEscuela({ curp }) {
+function AccesosEscuela({ curp, nombre }) {
   const [registros] = useCached(`accesos_${curp}`, `/api/accesos?curp=${encodeURIComponent(curp)}`);
   const [periodo, setPeriodo] = useState('semana'), [estado, setEstado] = useState('todos'), [abierto, setAbierto] = useState({});
   const hoy = fechaHoraMexico().fecha;
@@ -209,18 +195,11 @@ function AccesosEscuela({ curp }) {
   const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
   const visibles = dias.filter(x => (!limite || x.fecha >= iso(limite)) && (estado === 'todos' || (estado === 'retardo' ? x.tarde : x.estado === 'sin-salida' && x.fecha !== hoy)));
   const Chip = ({ valor, actual, set, children }) => <button type="button" className={'chip-filtro' + (actual === valor ? ' on' : '')} aria-pressed={actual === valor} onClick={() => set(valor)}>{children}</button>;
-  const tag = x => x.estado === 'completo' ? ['ok', 'Completo'] : x.tarde ? ['warn', 'Retardo'] : x.fecha === hoy ? ['', 'En la escuela'] : ['err', 'Sin salida'];
   return <Card title="Registro de entradas y salidas">
     <div className="chips-filtro" role="group" aria-label="Periodo"><Chip valor="semana" actual={periodo} set={setPeriodo}>Esta semana</Chip><Chip valor="mes" actual={periodo} set={setPeriodo}>Este mes</Chip><Chip valor="todo" actual={periodo} set={setPeriodo}>Todo</Chip></div>
     <div className="chips-filtro" role="group" aria-label="Estado"><Chip valor="todos" actual={estado} set={setEstado}>Todos</Chip><Chip valor="retardo" actual={estado} set={setEstado}>Con retardo</Chip><Chip valor="sin-salida" actual={estado} set={setEstado}>Sin salida</Chip></div>
     {registros === null ? <p className="vacio">Cargando registros…</p> : <>
-      {visibles.map(x => { const [clase, texto] = tag(x), abre = abierto[x.fecha] ?? x.fecha === hoy; return (
-        <div key={x.fecha} className={'dia-acceso' + (abre ? ' abre' : '')}>
-          <button type="button" className="dia-acceso__cab" aria-expanded={abre} onClick={() => setAbierto({ ...abierto, [x.fecha]: !abre })}>
-            <span><b>{x.fecha === hoy ? 'Hoy · ' : ''}{etiquetaDia(x.fecha)}</b><small>{x.entrada ? `Entró ${x.entrada.hora}` : 'Sin entrada'} · {x.salida ? `Salió ${x.salida.hora}` : 'Sin salida'}</small></span>
-            <span className={'tag ' + clase}>{texto}</span></button>
-          {abre && <ul className="l">{x.ev.map(e => <li key={e.uid}><span>{e.tipo === 'entrada' ? 'Entrada' : 'Salida'}</span><span>{e.hora}</span></li>)}</ul>}
-        </div>); })}
+      <ul className="mov-lista">{visibles.flatMap(x => x.ev.map(e => ({ ...e, tarde: e.tipo === 'entrada' && x.tarde && e === x.entrada }))).sort((p, q) => (q.fecha + q.hora).localeCompare(p.fecha + p.hora)).map(e => { const [yy, mm, dd] = e.fecha.split('-'); return <li key={e.uid} className="mov-fila"><span className={'mov-marca ' + e.tipo} aria-hidden="true">{e.tipo === 'entrada' ? '→' : '←'}</span><div><b>{nombre || e.nombre || 'Alumno'} · {e.tipo}</b><small>{dd}/{mm}/{yy} {e.hora}</small></div>{e.tarde && <span className="tag warn">Retardo</span>}</li>; })}</ul>
       {!visibles.length && <p className="vacio">No hay registros con estos filtros.</p>}
     </>}
   </Card>;
@@ -404,7 +383,36 @@ export function Permisos() {
 
 const DESTINOS = [['tutor', 'Tutores'], ['docente', 'Docentes'], ['alumno', 'Alumnos'], ['alumno,docente', 'Alumnos y docentes'], ['tutor,alumno', 'Tutores y alumnos'], ['tutor,docente', 'Tutores y docentes'], ['todos', 'Toda la comunidad escolar']];
 const NOM = { tutor: 'Tutores', docente: 'Docentes', alumno: 'Alumnos' };
+const tsAviso = f => {
+  if (!f) return 0; if (f instanceof Date) return f.getTime(); const t = String(f);
+  if (/^\d{4}-/.test(t)) return new Date(t).getTime();
+  const m = t.match(/(\d+)\/(\d+)\/(\d+),?\s*(\d+)?:?(\d+)?:?(\d+)?\s*([ap])?/i); if (!m) return 0;
+  let h = Number(m[4] || 0); if (/p/i.test(m[7] || '') && h < 12) h += 12; if (/a/i.test(m[7] || '') && h === 12) h = 0;
+  return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), h, Number(m[5] || 0), Number(m[6] || 0)).getTime();
+};
+const dMx = ts => new Date(ts).toLocaleDateString('es-MX', { timeZone: 'America/Mexico_City' });
+function ListaAvisos({ items, adm, abierto, abrir, borrar }) {
+  if (!items.length) return <p className="vacio">Sin notificaciones</p>;
+  const hoy = new Date(), ayer = new Date(Date.now() - 864e5);
+  const grupo = ts => { const d = dMx(ts); return d === dMx(hoy) ? 'Hoy' : d === dMx(ayer) ? 'Ayer' : Date.now() - ts < 7 * 864e5 ? 'Esta semana' : 'Anteriores'; };
+  const hora = ts => ts ? new Date(ts).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+  const fecha = ts => ts ? new Date(ts).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) : '';
+  let ult = '';
+  return <div className="avisos-lista">{items.map(it => { const g = grupo(it.ts), nuevo = g !== ult; ult = g; const ab = abierto === it.id; return <div key={it.id}>
+    {nuevo && <h3 className="avisos-grupo">{g}</h3>}
+    <div className={'aviso-fila' + (!it.leido ? ' nuevo' : '') + (ab ? ' abre' : '')}>
+      <button type="button" className="aviso-fila__cab" aria-expanded={ab} onClick={() => abrir(it)}>
+        <i className="aviso-punto" aria-hidden="true" />
+        <span className="aviso-fila__txt"><b>{it.titulo}</b><small className="aviso-fila__linea">{it.texto}</small></span>
+        <span className="aviso-fila__meta"><span className="aviso-tipo">{it.fuente === 'direccion' ? 'Dirección' : 'Sistema'}</span>{g === 'Hoy' || g === 'Ayer' ? hora(it.ts) : fecha(it.ts)}</span>
+      </button>
+      {ab && <div className="aviso-fila__cuerpo"><p>{it.texto}</p>{adm && it.para && <small>Para: {it.para}</small>}{adm && <button className="mini rojo" type="button" onClick={() => borrar(it.raw.id)}>Borrar</button>}</div>}
+    </div></div>; })}</div>;
+}
+const hoyMx = () => new Date().toLocaleDateString('es-MX', { timeZone: 'America/Mexico_City' });
+const esHoy = f => { const ts = typeof f === 'number' ? f : tsAviso(f); return !!ts && dMx(ts) === hoyMx(); };
 export function Avisos() {
+  const [pestana, setPestana] = useState('hoy');
   const adm = SD.session().rol === 'admin', [lista, cargar] = useCached('anuncios', '/api/anuncios'), [avisosPersonales] = useCached('avisos-personales', '/api/avisos'), [b, ban] = useBanner();
   const [f, setF] = useState({ destino: 'todos', titulo: '', mensaje: '' }), [formAbierto, setFormAbierto] = useState(false), [errorFormulario, setErrorFormulario] = useState('');
   const esSara = adm && localStorage.getItem('sd_admin_area') === 'sara';
@@ -413,10 +421,25 @@ export function Avisos() {
   const borrar = async id => { if (!confirm('¿Borrar este aviso?')) return; try { await post(`/api/anuncios/${id}/borrar`); cargar(); } catch (er) { ban('err', 'No se pudo', msgErr(er)); } };
   const programarSuspension = async e => { e.preventDefault(); setErrorSuspension(''); setGuardandoSuspension(true); try { const r = await post('/api/admin/suspensiones', suspension); setSuspensionAbierta(false); setSuspension({ desde: suspension.desde, hasta: suspension.hasta, motivo: '' }); ban('ok', 'Periodo sin clases programado', `Se bloquearon ${r.fechas} días y se avisó a la comunidad escolar.`); await cargar(); SD.cached('periodo', '/api/periodos'); } catch (er) { setErrorSuspension(msgErr(er)); } finally { setGuardandoSuspension(false); } };
   const marcarLeido = async id => { try { await post(`/api/anuncios/${encodeURIComponent(id)}/leido`); await cargar(); dispatchEvent(new Event('sd-avisos')); } catch (er) { ban('err', 'No se pudo actualizar el aviso', msgErr(er)); } };
+  const [abierto, setAbierto] = useState(null), [, rl] = useState(0);
+  const leidosLocal = () => { try { return new Set(JSON.parse(localStorage.getItem('sd_avisos_leidos') || '[]')); } catch { return new Set(); } };
+  const abrirAviso = it => {
+    setAbierto(abierto === it.id ? null : it.id);
+    if (adm || it.leido) return;
+    if (it.fuente === 'direccion') marcarLeido(it.raw.id);
+    else { const l = leidosLocal(); l.add(it.id); localStorage.setItem('sd_avisos_leidos', JSON.stringify([...l].slice(-300))); rl(x => x + 1); dispatchEvent(new Event('sd-avisos')); }
+  };
+  const loc = leidosLocal();
+  const items = [
+    ...(adm ? [] : (avisosPersonales || []).map(a => ({ id: 'p' + a.id, fuente: 'personal', titulo: a.tipo === 'password' ? 'Restablecimiento de contraseña' : a.tipo === 'calif' ? 'Calificación subida' : a.tipo === 'asistencia' ? 'Asistencia' : 'Aviso escolar', texto: a.texto, ts: tsAviso(a.fecha), leido: loc.has('p' + a.id), raw: a }))),
+    ...(lista || []).map(a => ({ id: 'd' + a.id, fuente: 'direccion', titulo: a.titulo, texto: a.mensaje, ts: tsAviso(a.creado), leido: adm || !!a.leido, para: adm ? a.para.map(r => NOM[r]).join(', ') : '', raw: a }))
+  ].filter(i => pestana === 'todas' || (pestana === 'direccion' ? i.fuente === 'direccion' : esHoy(i.ts))).sort((x, y) => y.ts - x.ts);
+  const cuenta = { hoy: 0, direccion: 0 };
+  [...(adm ? [] : (avisosPersonales || []).map(a => ({ ts: tsAviso(a.fecha), id: 'p' + a.id, f: 'personal' }))), ...(lista || []).map(a => ({ ts: tsAviso(a.creado), f: 'direccion', l: adm || a.leido }))].forEach(i => { if (!i.l && i.f === 'direccion') cuenta.direccion++; if (esHoy(i.ts)) cuenta.hoy++; });
   return (<>
-    <Hero titulo="Notificaciones" sub={adm ? 'Los avisos que envíes aparecerán en la sección Notificaciones de cada persona.' : 'Mensajes y avisos de Servicios Escolares.'} /><Banner b={b} />
-    <Card title="Notificaciones en este dispositivo"><p className="sub">Activa el interruptor para recibir avisos aunque la app esté cerrada.</p><BotonAvisos /></Card>
-    {!adm && (avisosPersonales || []).map(a => <Card key={a.id} title={a.tipo === 'password' ? 'Restablecimiento de contraseña' : a.tipo === 'calif' ? 'Calificación subida' : 'Aviso escolar'}><p>{a.texto}</p><p className="sub">{a.fecha}</p></Card>)}
+    <Hero titulo="Notificaciones" /><Banner b={b} />
+    <BotonAvisos />
+    <div className="chips-filtro pestanas-avisos" role="tablist">{[['hoy', 'Hoy'], ['direccion', 'Dirección'], ['todas', 'Todas']].map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={pestana === k} className={'chip-filtro' + (pestana === k ? ' on' : '')} onClick={() => setPestana(k)}>{t}{cuenta[k] ? ` (${cuenta[k]})` : ''}</button>)}</div>
     {adm && <>
       <button className="btn" type="button" aria-haspopup="dialog" onClick={() => { setErrorFormulario(''); setFormAbierto(true); }}>ENVIAR AVISO</button>
       {esSara && <button className="btn sec" type="button" aria-haspopup="dialog" onClick={() => { setErrorSuspension(''); setSuspensionAbierta(true); }}>PROGRAMAR DÍA O PERIODO SIN CLASES</button>}
@@ -439,12 +462,7 @@ export function Avisos() {
         </form>
       </PanelEmergente>}
     </>}
-    {(lista || []).map(a => (
-      <Card key={a.id} className={'anuncio' + (!adm && !a.leido ? ' aviso-nuevo' : '')}><b>{a.titulo}</b>{!adm && <span className={'tag ' + (a.leido ? 'ok' : '')}>{a.leido ? 'Revisado' : 'Nuevo'}</span>}<p style={{ margin: '6px 0', whiteSpace: 'pre-wrap' }}>{a.mensaje}</p>
-        <p className="sub" style={{ margin: 0 }}>{new Date(a.creado).toLocaleDateString('es-MX')}{adm ? ' · Para: ' + a.para.map(r => NOM[r]).join(', ') : ''}</p>
-        {!adm && !a.leido && <button className="mini" style={{ marginLeft: 0, marginTop: 8 }} onClick={() => marcarLeido(a.id)}>Marcar como revisado</button>}
-        {adm && <button className="mini rojo" style={{ marginLeft: 0, marginTop: 8 }} onClick={() => borrar(a.id)}>Borrar</button>}</Card>))}
-    {lista && !lista.length && <Card><p className="vacio">No hay notificaciones por ahora.</p></Card>}
+    <ListaAvisos items={items} adm={adm} abierto={abierto} abrir={abrirAviso} borrar={borrar} />
   </>);
 }
 

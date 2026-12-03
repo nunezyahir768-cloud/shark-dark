@@ -99,7 +99,7 @@ export function PanelEmergente({ abierto, titulo, onCerrar, children }) {
     document.body
   );
 }
-export const Hero = ({ titulo, sub }) => <div className="hero"><h1><IconoApartado titulo={titulo} /><span>{titulo}</span></h1>{sub && <p className="sub">{sub}</p>}</div>;
+export const Hero = ({ titulo }) => <div className="hero"><h1><IconoApartado titulo={titulo} /><span>{titulo}</span></h1></div>;
 export const QR = ({ texto }) => <div className="qr" dangerouslySetInnerHTML={{ __html: SD.qr(texto) }} />;
 
 /* Datos guardados en el teléfono (alumnos, asistencias, avisos) que se refrescan al sincronizar */
